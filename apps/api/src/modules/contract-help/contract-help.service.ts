@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { ageOn, type ContractHelpCardDto, type ContractHelpDto, type L, type MatchStatus, STUDENT_CONSENT_TEXT_VERSION } from '@ilmora/shared'
+import { ageOn, type ContractHelpCardDto, type ContractHelpDto, type L, type MatchStatus } from '@ilmora/shared'
 import { AppError } from '../../common/errors'
 import type { Prisma } from '../../generated/prisma/client'
 import { PrismaService } from '../../infra/prisma/prisma.service'
@@ -8,7 +8,7 @@ import { AuditService } from '../audit/audit.service'
 import { ContactsService } from '../contacts/contacts.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { DIRECTION_WITH_MAIN, isUniqueViolation, mainOf, regionIdByRef } from '../registry/registry.mappers'
-import { lockConsents, StudentsService } from '../students/students.service'
+import { StudentsService } from '../students/students.service'
 import type { ContractHelpInput, ContractHelpQuery } from './contract-help.schemas'
 import { dateColumnToIso } from '../../common/time'
 
@@ -89,11 +89,10 @@ export class ContractHelpService {
     let id: string
     try {
       id = await this.prisma.client.$transaction(async (tx) => {
-        // Consent 2 is the tick on this form: a new journal row unless one is in force (serialized with the questionnaire).
-        await lockConsents(tx, actor.id)
-        if (!(await tx.studentConsent.findFirst({ where: { userId: actor.id, ...active('CONTRACT_HELP_CARD') }, select: { id: true } }))) {
-          await tx.studentConsent.create({ data: { tenantId, userId: actor.id, kind: 'CONTRACT_HELP_CARD', textVersion: STUDENT_CONSENT_TEXT_VERSION, ip: ip ?? null, givenAt: now } })
-        }
+        // Consent 2 is the required tick on this form (ТЗ 5.3 step 3, 8): given the one way consents are given — under the
+        // journal lock, by the rule of «Мои согласия», with its `student.consent.give` audit row in this transaction (review
+        // 13.11: it was written here bare, with no audit row). In force already — nothing is written.
+        await this.students.giveConsentIn(tx, tenantId, actor.id, 'CONTRACT_HELP_CARD', ip, now, 'contract_help_form')
         const row = await tx.contractHelpRequest.create({
           data: { tenantId, userId: actor.id, motivation: input.motivation, yearsToWork: input.yearsToWork, workRegionId: input.workRegion === 'OWN' ? profile.regionId : null, openKey: actor.id },
           select: { id: true },

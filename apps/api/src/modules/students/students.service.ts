@@ -182,17 +182,26 @@ export class StudentsService {
   async giveConsent(tenantId: string, actor: RequestActor, kind: StudentConsentActionKind, ip?: string): Promise<StudentConsentDto[]> {
     if (!actor.roles.includes('STUDENT')) throw AppError.forbidden('Only a student gives these consents')
     const now = new Date()
-    await this.prisma.client.$transaction(async (tx) => {
-      await lockConsents(tx, actor.id)
-      const profile = await tx.studentProfile.findFirst({ where: { userId: actor.id, user: { deletedAt: null } }, select: { mode: true, birthDate: true, parentName: true, parentPhone: true } })
-      const active = new Set((await tx.studentConsent.findMany({ where: { userId: actor.id, revokedAt: null, companyId: null }, select: { kind: true } })).map((r) => r.kind))
-      const block = consentGiveBlock(kind, profile && { status: profile.mode, birthDate: profile.birthDate ? dateColumnToIso(profile.birthDate) : '', hasGuardian: !!profile.parentName && !!profile.parentPhone, parentConsent: active.has('PARENT_CONSENT') }, now)
-      if (block) throw AppError.invalid(block, GIVE_REFUSED[block], { kind })
-      if (active.has(kind)) return
-      const row = await tx.studentConsent.create({ data: { tenantId, userId: actor.id, kind, textVersion: STUDENT_CONSENT_TEXT_VERSION, ip: ip ?? null, givenAt: now }, select: { id: true } })
-      await this.audit.record({ tx, tenantId, action: 'student.consent.give', entityType: 'StudentConsent', entityId: row.id, after: { kind, userId: actor.id, textVersion: STUDENT_CONSENT_TEXT_VERSION } })
-    })
+    await this.prisma.client.$transaction((tx) => this.giveConsentIn(tx, tenantId, actor.id, kind, ip, now))
     return this.consents(actor)
+  }
+
+  /**
+   * Gives a consent inside the caller's transaction — the one way a consent is given, whichever screen gives it (the
+   * «Мои согласия» action, the tick of the contract-help form): the journal lock, the rule `consentGiveBlock` as things
+   * are now, a new row unless one is in force, and its `student.consent.give` audit row in the same transaction — a
+   * consent never is in the journal without its audit row, nor the other way round. `reason` names the screen when it
+   * is not «Мои согласия».
+   */
+  async giveConsentIn(tx: TransactionClient, tenantId: string, userId: string, kind: StudentConsentActionKind, ip: string | undefined, now: Date, reason?: string): Promise<void> {
+    await lockConsents(tx, userId)
+    const profile = await tx.studentProfile.findFirst({ where: { userId, user: { deletedAt: null } }, select: { mode: true, birthDate: true, parentName: true, parentPhone: true } })
+    const active = new Set((await tx.studentConsent.findMany({ where: { userId, revokedAt: null, companyId: null }, select: { kind: true } })).map((r) => r.kind))
+    const block = consentGiveBlock(kind, profile && { status: profile.mode, birthDate: profile.birthDate ? dateColumnToIso(profile.birthDate) : '', hasGuardian: !!profile.parentName && !!profile.parentPhone, parentConsent: active.has('PARENT_CONSENT') }, now)
+    if (block) throw AppError.invalid(block, GIVE_REFUSED[block], { kind })
+    if (active.has(kind)) return
+    const row = await tx.studentConsent.create({ data: { tenantId, userId, kind, textVersion: STUDENT_CONSENT_TEXT_VERSION, ip: ip ?? null, givenAt: now }, select: { id: true } })
+    await this.audit.record({ tx, tenantId, action: 'student.consent.give', entityType: 'StudentConsent', entityId: row.id, after: { kind, userId, textVersion: STUDENT_CONSENT_TEXT_VERSION }, reason })
   }
 
   /**
