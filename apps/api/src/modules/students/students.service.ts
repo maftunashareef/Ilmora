@@ -118,8 +118,10 @@ export class StudentsService {
    */
   async requireParentConsentIn(tx: TransactionClient, userId: string, now: Date): Promise<void> {
     await lockConsents(tx, userId)
-    const profile = await tx.studentProfile.findFirst({ where: { userId }, select: { birthDate: true } })
-    if (!profile?.birthDate || !isMinor({ birthDate: dateColumnToIso(profile.birthDate) }, now)) return
+    // Gone since requireReady (the account deleted, the profile without a birth date): refused, not let through.
+    const profile = await tx.studentProfile.findFirst({ where: { userId, user: { deletedAt: null } }, select: { birthDate: true } })
+    if (!profile?.birthDate) throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
+    if (!isMinor({ birthDate: dateColumnToIso(profile.birthDate) }, now)) return
     if (await tx.studentConsent.findFirst({ where: { userId, kind: 'PARENT_CONSENT', companyId: null, revokedAt: null }, select: { id: true } })) return
     throw AppError.invalid('parent_consent_required', GIVE_REFUSED.parent_consent_required)
   }

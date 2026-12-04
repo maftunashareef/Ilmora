@@ -249,9 +249,10 @@ export class VacanciesService {
     try {
       // Applying is the consent: the company keeps the contacts the student had now (security review №15). The parent's
       // consent is looked at again under the journal lock in the same transaction: taken back after `requireReady`, it gives no application.
-      const snapshot = await this.contacts.snapshotOf(actor.id)
+      // The contacts are copied after the lock too: an account deleted meanwhile (its deletion takes the same lock) is refused above.
       applicationId = await this.prisma.client.$transaction(async (tx) => {
         await this.students.requireParentConsentIn(tx, actor.id, new Date())
+        const snapshot = await this.contacts.snapshotOf(actor.id)
         return (await tx.vacancyApplication.create({ data: { tenantId, vacancyId: id, userId: actor.id, note: input.note ?? null, ...snapshot }, select: { id: true } })).id
       })
     } catch (err) {
