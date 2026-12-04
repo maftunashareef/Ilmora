@@ -60,9 +60,11 @@ describe('Contract-help form: consent 2 is given like every consent — audited 
   })
 
   it('a consent in force already: no second row, no audit row', async () => {
-    const { service, calls } = build({ inForce: true })
+    const { service, calls, tx, studentAudit } = build({ inForce: true })
     await service.create('t1', me, INPUT)
     expect(calls).toEqual(['lock consents:u1', 'request'])
+    expect(tx.studentConsent.create).not.toHaveBeenCalled()
+    expect(studentAudit.record).not.toHaveBeenCalled()
   })
 
   it('the rule of «Мои согласия» applies under the lock: a minor whose parent’s consent is gone gets nothing written', async () => {
