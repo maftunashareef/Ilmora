@@ -262,10 +262,15 @@ describe.skipIf(!DB_AVAILABLE)('Help with the contract fee (ТЗ 5.3)', () => {
       const me = await s.student(minor)
       const req = await service.create(s.tenantId, me, INPUT)
       expect((await service.card(s.softCo.actor, req.id)).age).toBe(16)
-      // The parent's consent taken back (straight in the journal): the card is hidden; the questionnaire is incomplete again.
+      // The parent's consent taken back (straight in the journal): the card is hidden; a new request is refused — with the
+      // real reason, the parent's consent, not «fill in the questionnaire» (review 13.11) — and nothing is written.
       await ctx.prisma.client.studentConsent.updateMany({ where: { userId: me.id, kind: 'PARENT_CONSENT' }, data: { revokedAt: new Date() } })
       expect(await service.feed(s.softCo.actor, {})).toEqual([])
       await service.withdraw(me)
+      await expect(service.create(s.tenantId, me, INPUT)).rejects.toMatchObject({ code: 'parent_consent_required', status: 422 })
+      expect(await ctx.prisma.client.contractHelpRequest.count({ where: { userId: me.id, status: 'ACTIVE' } })).toBe(0)
+      // The questionnaire itself made incomplete as well: then the questionnaire is the reason.
+      await ctx.prisma.client.studentProfile.update({ where: { userId: me.id }, data: { parentName: null } })
       await expect(service.create(s.tenantId, me, INPUT)).rejects.toMatchObject({ code: 'questionnaire_incomplete' })
     })
   })

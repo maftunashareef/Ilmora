@@ -239,11 +239,12 @@ export class VacanciesService {
     return dto
   }
 
-  /** «Откликнуться»: one application per vacancy; the questionnaire must be complete — the company gets the full card. */
+  /** «Откликнуться»: one application per vacancy; the questionnaire must be complete (a minor's — with the parent's consent in force) — the company gets the full card. */
   async apply(tenantId: string, actor: RequestActor, id: string, input: ApplyInput): Promise<VacancyDto> {
     const v = await this.prisma.client.vacancy.findFirst({ where: { id, ...this.visible() }, select: { id: true, title: true, companyId: true } })
     if (!v) throw AppError.notFound('Vacancy')
-    if (!(await this.students.questionnaire(actor)).complete) throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
+    // A complete questionnaire and, for a minor, the parent's consent in force — each refused with its own code.
+    await this.students.requireReady(actor)
     let applicationId: string
     try {
       // Applying is the consent: the company keeps the contacts the student had now (security review №15).

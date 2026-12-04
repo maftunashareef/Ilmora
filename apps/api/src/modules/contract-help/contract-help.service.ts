@@ -72,9 +72,8 @@ export class ContractHelpService {
   }
 
   async create(tenantId: string, actor: RequestActor, input: ContractHelpInput, ip?: string): Promise<ContractHelpDto> {
-    // A complete questionnaire includes, for a minor, the parent's details and consent (ТЗ 4.1 step 3, 8).
-    const state = await this.students.questionnaire(actor)
-    if (!state.complete) throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
+    // A complete questionnaire and, for a minor, the parent's details and consent in force (ТЗ 4.1 step 3, 8): each refused with its own code.
+    await this.students.requireReady(actor)
     const profile = await this.prisma.client.studentProfile.findFirstOrThrow({
       where: { userId: actor.id },
       select: { institutionId: true, regionId: true, studyForm: true, contractAmountMinor: true, direction: { select: DIRECTION_WITH_MAIN } },

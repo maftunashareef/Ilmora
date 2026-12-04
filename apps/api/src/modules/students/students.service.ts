@@ -97,6 +97,20 @@ export class StudentsService {
     return { questionnaire: q, complete: this.missing(q).length === 0, studyConfirmed: row.studyConfirmation === 'NONE' ? null : row.studyConfirmation, parentConsentOnRecord: consents.has('PARENT_CONSENT') || (await this.parentConsentOnRecord(actor.id)) }
   }
 
+  /**
+   * What applying to a vacancy and asking for help with the contract need (ТЗ 4.1, 8): a complete questionnaire and, for
+   * a minor, the parent's consent in force. Each is refused with its own reason (review 13.11): a minor whose questionnaire
+   * is filled in but whose parent's consent is not in force (taken back on «Мои согласия») is told that — `parent_consent_required`,
+   * the code «Мои согласия» use for the same rule — not «fill in the questionnaire». Nothing is let through that was refused before.
+   */
+  async requireReady(actor: RequestActor): Promise<QuestionnaireState> {
+    const state = await this.questionnaire(actor)
+    if (state.complete) return state
+    // Complete but for the parent's consent: the step rules pass once that consent is taken as given.
+    if (state.questionnaire && this.missing(state.questionnaire, true).length === 0) throw AppError.invalid('parent_consent_required', GIVE_REFUSED.parent_consent_required)
+    throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
+  }
+
   async save(tenantId: string, actor: RequestActor, input: QuestionnaireInput, ip?: string): Promise<QuestionnaireState> {
     if (!actor.roles.includes('STUDENT')) throw AppError.forbidden('Only a student fills in the questionnaire')
     const q = input as StudentQuestionnaire

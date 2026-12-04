@@ -97,7 +97,7 @@ describe.skipIf(!DB_AVAILABLE)('Practice and internships (ТЗ 5.4)', () => {
         duration: '2 oy', seats: 3, requirements: 'Python asoslari', deadline: day(10), address: 'Yunusobod', ...over,
       })
       return {
-        tenantId, it, furniture, tashkent, andijan, dasturlash, alias, mebel, student, input,
+        tenantId, it, furniture, tashkent, andijan, dasturlash, alias, mebel, student, input, q,
         inT: <T>(fn: () => Promise<T>) => TenantContext.forTenant(tenantId, fn),
         softCo: await company('Soft Co', '401111111'),
         otherCo: await company('Data Co', '402222222'),
@@ -161,6 +161,21 @@ describe.skipIf(!DB_AVAILABLE)('Practice and internships (ТЗ 5.4)', () => {
       await ctx.prisma.client.company.update({ where: { id: s.softCo.row.id }, data: { blockedAt: new Date() } })
       expect((await service.list(me, {})).map((v) => v.id)).toEqual([remote.id])
       await ctx.prisma.client.company.update({ where: { id: s.softCo.row.id }, data: { blockedAt: null } })
+    })
+  })
+
+  it('a minor without the parent’s consent in force is refused for that reason, not «fill in the questionnaire» (review 13.11)', async () => {
+    const s = await setup('vac-minor')
+    await s.inT(async () => {
+      const v = await service.create(s.tenantId, s.softCo.actor, s.input())
+      const me = { id: (await ctx.makeStudent(s.tenantId)).id, roles: ['STUDENT'] } as RequestActor
+      await students.save(s.tenantId, me, { ...s.q, birthDate: `${Y - 16}-05-01`, guardianName: 'Karimova Malika', guardianPhone: '901234568', guardianConsent: true } as never)
+      await ctx.prisma.client.studentConsent.updateMany({ where: { userId: me.id, kind: 'PARENT_CONSENT' }, data: { revokedAt: new Date() } })
+      await expect(service.apply(s.tenantId, me, v.id, { consent: true })).rejects.toMatchObject({ code: 'parent_consent_required', status: 422 })
+      expect(await ctx.prisma.client.vacancyApplication.count({ where: { userId: me.id } })).toBe(0)
+      // Given again on «Мои согласия»: the application goes through.
+      await students.giveConsent(s.tenantId, me, 'PARENT_CONSENT')
+      expect((await service.apply(s.tenantId, me, v.id, { consent: true })).myApplication).toMatchObject({ status: 'NEW' })
     })
   })
 
