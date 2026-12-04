@@ -6,7 +6,7 @@ import { isoToDateColumn, todayLocal } from '../../common/time'
 import { ENV, type Env } from '../../config/env'
 import type { Prisma } from '../../generated/prisma/client'
 import { PrismaService } from '../../infra/prisma/prisma.service'
-import type { RequestActor } from '../../infra/tenancy/tenant-context'
+import { type RequestActor, TenantContext } from '../../infra/tenancy/tenant-context'
 import { AuditService } from '../audit/audit.service'
 import { ContactsService, NAMED_CONTACT_SOURCES } from '../contacts/contacts.service'
 import { DIRECTION_WITH_MAIN, mainOf, regionIdByRef } from '../registry/registry.mappers'
@@ -16,7 +16,21 @@ import type { CompanyStudentsQuery } from './graduates.schemas'
 const place = (r: { id: string; name: unknown } | null) => (r ? { id: r.id, name: r.name as L } : null)
 /** The place a «Студенты» card is shown, for its id (the announcements use their own id). */
 const SCOPE = 'students'
-const DAY_MS = 86_400_000
+/** The window of the daily limit of cards: a page counts while it is younger than this (`account`). */
+export const STUDENT_CARDS_WINDOW_MS = 86_400_000
+const DAY_MS = STUDENT_CARDS_WINDOW_MS
+
+/**
+ * CompanyStudentCardView rows that left the window of the limit count for nothing — who saw whom is in the audit log —
+ * so the maintenance job deletes them (review 13.11): the table holds about a day of pages, not every page ever shown.
+ * Only rows older than the window and an hour more go: the hour covers a worker whose clock runs ahead of the API
+ * servers' — a row one of them still counts is never deleted.
+ */
+export const STUDENT_CARD_VIEWS_KEEP_MS = STUDENT_CARDS_WINDOW_MS + 3_600_000
+export async function purgeStudentCardViews(prisma: PrismaService, now = new Date()): Promise<number> {
+  const res = await TenantContext.system(() => prisma.client.companyStudentCardView.deleteMany({ where: { createdAt: { lt: new Date(now.getTime() - STUDENT_CARD_VIEWS_KEEP_MS) } } }))
+  return res.count
+}
 
 /**
  * The company's «Студенты» section (ТЗ «Студенты у компании, Вакансии у учреждения», 2). A student is listed only if
