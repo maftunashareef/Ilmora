@@ -94,6 +94,8 @@ function VacancyCard({ vacancy: v, onApplied }: { vacancy: VacancyDto; onApplied
     try { await studentApi.apply(v.id, note); notify(t('st.v.applied')); setOpen(false); onApplied() } catch (e) { setFailure(e) } finally { setBusy(false) }
   }
   const incomplete = isApiError(failure) && failure.code === 'questionnaire_incomplete'
+  // A minor without the parent's consent in force: given on «Мои согласия», not in the questionnaire (review 13.11).
+  const noParent = isApiError(failure) && failure.code === 'parent_consent_required'
   const place = [tr(v.region.name), v.district ? tr(v.district.name) : null, v.address].filter(Boolean).join(', ')
   const som = (n: number) => formatSom(n, lang, false)
   // «Работа» has a salary from–to; practice and internships a stipend (or none).
@@ -134,7 +136,10 @@ function VacancyCard({ vacancy: v, onApplied }: { vacancy: VacancyDto; onApplied
           {incomplete && (
             <Notice tone="warn"><span className="flex flex-wrap items-center justify-between gap-3">{apiErrorText(failure, lang)}<LinkButton to="/student/questionnaire" size="sm" variant="secondary">{t('st.openQuestionnaire')}</LinkButton></span></Notice>
           )}
-          {failure != null && !incomplete && <Notice tone="warn">{apiErrorText(failure, lang)}</Notice>}
+          {noParent && (
+            <Notice tone="warn"><span className="flex flex-wrap items-center justify-between gap-3">{apiErrorText(failure, lang)}<LinkButton to="/student/consents" size="sm" variant="secondary">{t('st.c.title')}</LinkButton></span></Notice>
+          )}
+          {failure != null && !incomplete && !noParent && <Notice tone="warn">{apiErrorText(failure, lang)}</Notice>}
           <div className="flex justify-end gap-2">
             <Button variant="ghost" onClick={() => setOpen(false)}>{t('common.cancel')}</Button>
             <Button disabled={!consent || busy} onClick={() => void apply()}>{busy ? <Icon name="refresh" className="h-4 w-4 animate-spin" /> : <Icon name="check" className="h-4 w-4" />}{t('st.v.send')}</Button>
