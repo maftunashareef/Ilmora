@@ -247,8 +247,13 @@ export class VacanciesService {
     await this.students.requireReady(actor)
     let applicationId: string
     try {
-      // Applying is the consent: the company keeps the contacts the student had now (security review №15).
-      applicationId = (await this.prisma.client.vacancyApplication.create({ data: { tenantId, vacancyId: id, userId: actor.id, note: input.note ?? null, ...(await this.contacts.snapshotOf(actor.id)) }, select: { id: true } })).id
+      // Applying is the consent: the company keeps the contacts the student had now (security review №15). The parent's
+      // consent is looked at again under the journal lock in the same transaction: taken back after `requireReady`, it gives no application.
+      const snapshot = await this.contacts.snapshotOf(actor.id)
+      applicationId = await this.prisma.client.$transaction(async (tx) => {
+        await this.students.requireParentConsentIn(tx, actor.id, new Date())
+        return (await tx.vacancyApplication.create({ data: { tenantId, vacancyId: id, userId: actor.id, note: input.note ?? null, ...snapshot }, select: { id: true } })).id
+      })
     } catch (err) {
       if (isUniqueViolation(err)) throw AppError.conflict('application_exists', 'You have already applied')
       throw err

@@ -111,6 +111,19 @@ export class StudentsService {
     throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
   }
 
+  /**
+   * `requireReady`'s rule for a minor, looked at again inside the caller's transaction under the journal lock: a parent's
+   * consent taken back between `requireReady` and the write (e.g. the vacancy application) gives no write — `revokeConsent`
+   * takes the same lock, so it lands either before this look (refused here) or after the write (the readers re-check).
+   */
+  async requireParentConsentIn(tx: TransactionClient, userId: string, now: Date): Promise<void> {
+    await lockConsents(tx, userId)
+    const profile = await tx.studentProfile.findFirst({ where: { userId }, select: { birthDate: true } })
+    if (!profile?.birthDate || !isMinor({ birthDate: dateColumnToIso(profile.birthDate) }, now)) return
+    if (await tx.studentConsent.findFirst({ where: { userId, kind: 'PARENT_CONSENT', companyId: null, revokedAt: null }, select: { id: true } })) return
+    throw AppError.invalid('parent_consent_required', GIVE_REFUSED.parent_consent_required)
+  }
+
   async save(tenantId: string, actor: RequestActor, input: QuestionnaireInput, ip?: string): Promise<QuestionnaireState> {
     if (!actor.roles.includes('STUDENT')) throw AppError.forbidden('Only a student fills in the questionnaire')
     const q = input as StudentQuestionnaire
