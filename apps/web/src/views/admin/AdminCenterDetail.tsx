@@ -18,7 +18,7 @@ import { CenterStudents } from '../center/CenterStudents'
 import { CenterTeachers } from '../center/CenterTeachers'
 import { CenterScopeContext, type CenterOverview as Overview, type CenterScope, type CenterSection } from '../center/centerApi'
 import { CenterAdminsModal } from './CenterAdmins'
-import { centerStatusTone } from './adminCenters'
+import { centerStatusTone } from './useAdminCenters'
 
 const SECTIONS: CenterSection[] = ['overview', 'courses', 'teachers', 'attendance', 'students', 'journal', 'settings']
 const LABEL = { overview: 'dash.overview', courses: 'center.courses', teachers: 'center.teachers', attendance: 'center.attendance', students: 'center.students', journal: 'journal.title', settings: 'center.settings' } as const

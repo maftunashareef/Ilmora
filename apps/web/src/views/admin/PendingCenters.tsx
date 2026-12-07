@@ -4,7 +4,7 @@ import { Button, Card, Eyebrow, Icon, LinkButton } from '../../components/ui'
 import { useT } from '../../i18n/useT'
 import { formatDate } from '../../lib/format'
 import { Link } from '../../lib/router'
-import type { AdminCenterRow } from './adminCenters'
+import type { AdminCenterRow } from './useAdminCenters'
 
 /** Registrations waiting for a decision, with approve and reject at hand; shown on the admin overview and the centers page. */
 export function PendingCentersPanel({ list, busy, setStatus, reviewName, linkToAll }: { list: AdminCenterRow[] | null; busy: string | null; setStatus: (c: AdminCenterRow, status: CenterStatus) => Promise<void>; reviewName: (c: AdminCenterRow, approve: boolean) => Promise<void>; linkToAll?: boolean }) {
