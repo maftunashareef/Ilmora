@@ -31,6 +31,7 @@ export class AdminCenterController {
   @Get('overview') overview(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string) { return this.center.overview(t, asCenter(a, c)) }
   @Patch('profile') profile(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string, @Body(body(CenterProfileInput)) dto: CenterProfileInput) { return this.center.updateProfile(t, asCenter(a, c), dto) }
   @Get('qr') qr(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string) { return this.center.qr(t, asCenter(a, c)) }
+  @Get('qr/live') liveQr(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string) { return this.center.liveQr(t, asCenter(a, c)) }
   @Post('qr/rotate') rotateQr(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string) { return this.center.rotateQr(t, asCenter(a, c)) }
   @Get('attendance') attendance(@CurrentTenantId() t: string, @CurrentActor() a: RequestActor, @Param('centerId') c: string, @Query('date') date?: string) { return this.center.attendanceDay(t, asCenter(a, c), date) }
 

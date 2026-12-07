@@ -160,11 +160,17 @@ export class CenterService {
     return { code: center.checkInCode!, url: await this.attendance.centerQrUrl(center.checkInCode!), rotatedAt: center.checkInCodeRotatedAt }
   }
 
-  /** New code: printed copies of the old one stop working immediately. */
+  /** The live code for the center's screen: changes every 20 seconds, a photo of it is dead within 40 (center-code.ts). */
+  async liveQr(tenantId: string, actor: RequestActor) {
+    const center = await this.own(tenantId, actor)
+    return this.attendance.centerLiveQr(center)
+  }
+
+  /** New code: printed copies of the old one stop working immediately, and so does every live code already shown. */
   async rotateQr(tenantId: string, actor: RequestActor) {
     const center = await this.own(tenantId, actor)
     this.assertWritable(center)
-    const updated = await this.prisma.client.center.update({ where: { id: center.id }, data: { checkInCode: randomToken(16), checkInCodeRotatedAt: new Date() } })
+    const updated = await this.prisma.client.center.update({ where: { id: center.id }, data: { checkInCode: randomToken(16), checkInCodeRotatedAt: new Date(), checkInKeyVersion: { increment: 1 } } })
     await this.audit.record({ action: 'center.qr_rotate', entityType: 'Center', entityId: center.id })
     return { code: updated.checkInCode!, url: await this.attendance.centerQrUrl(updated.checkInCode!), rotatedAt: updated.checkInCodeRotatedAt }
   }
