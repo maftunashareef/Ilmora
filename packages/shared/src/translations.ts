@@ -797,6 +797,8 @@ export const dict = {
   'dash.group.study': d('Öqiş', 'Учёба', 'Learning'),
   'dash.group.career': d('Karyera', 'Карьера', 'Career'),
   'dash.group.account': d('Hisob', 'Аккаунт', 'Account'),
+  'dash.group.teaching': d('Öqitiş', 'Преподавание', 'Teaching'),
+  'dash.group.materials': d('Materiallar', 'Материалы', 'Materials'),
   'dash.studentSpace': d('Talaba kabineti', 'Кабинет студента', 'Student workspace'),
   'dash.viewChannel': d('Kanalni köriş', 'Смотреть канал', 'View channel'),
   'dash.demoNotice': d('Ma’lumotlar ILMORA serverida saqlanadi: profil, abonement va davomat barça qurilmalarda bir xil.', 'Данные хранятся на сервере ILMORA: профиль, абонемент и посещаемость одинаковы на всех устройствах.', 'Your data is stored on the ILMORA server: profile, subscription and attendance are the same on every device.'),
