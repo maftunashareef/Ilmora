@@ -69,7 +69,7 @@ export function AdminOverview() {
               <div className="flex justify-between py-1"><span>{t('common.videos')}</span><span className="font-medium text-charcoal">{s.videos.length}</span></div>
               <div className="flex justify-between py-1"><span>{t('common.resources')}</span><span className="font-medium text-charcoal">{s.resources.length}</span></div>
             </div>
-            <div className="border-t border-charcoal/10 pt-3 text-xs text-charcoal/55">{tr(s.site.brand.heroHeadline)} · {s.site.theme.fonts.display} / {s.site.theme.fonts.body}</div>
+            <div className="border-t border-charcoal/10 pt-3 text-xs text-charcoal/55">{tr(s.site.brand.heroHeadline)} · Prata / Manrope</div>
           </Card>
         </section>
       </div>

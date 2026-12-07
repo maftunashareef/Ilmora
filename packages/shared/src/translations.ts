@@ -840,7 +840,7 @@ export const dict = {
   'admin.theme.display': d('Sarlavha şrifti', 'Шрифт заголовков', 'Display font'),
   'admin.theme.bodyFont': d('Asosiy şrift', 'Основной шрифт', 'Body font'),
   'admin.theme.radius': d('Burçak yumaloqligi', 'Скругление углов', 'Corner radius'),
-  'admin.theme.fontNote': d('Barça şriftlar lotin va kirill yozuvlarini qöllab-quvvatlaydi (UZ / RU / EN).', 'Все шрифты поддерживают латиницу и кириллицу (UZ / RU / EN).', 'All fonts support Latin and Cyrillic scripts (UZ / RU / EN).'),
+  'admin.theme.fontNote': d('Sayt şriftlari doimiy: sarlavhalar — Prata, matn — Manrope. Ikkalasi ham lotin va kirill yozuvlarini qöllab-quvvatlaydi (UZ / RU / EN).', 'Шрифты сайта постоянные: заголовки — Prata, текст — Manrope. Оба поддерживают латиницу и кириллицу (UZ / RU / EN).', 'Site fonts are fixed: Prata for headings, Manrope for text. Both support Latin and Cyrillic (UZ / RU / EN).'),
   'admin.theme.sample': d('Namuna', 'Образец', 'Sample'),
   'admin.theme.hint': d('Ranglar va şriftlar butun sayt va kabinetlarga bir vaqtda qöllanadi.', 'Цвета и шрифты применяются ко всему сайту и кабинетам одновременно.', 'Colors and fonts apply to the whole site and all dashboards at once.'),
   'radius.sharp': d('Ötkir', 'Прямые', 'Sharp'),

@@ -9,16 +9,9 @@ import { organizationJsonLd, pageMetadata, searchVerification } from '@/lib/seo'
 import '../globals.css'
 // Fonts are self-hosted via @fontsource (woff2 shipped in node_modules), not fetched from Google at build time.
 // next/font/google downloaded these during `next build`, which made the Docker image build flaky (network to Google
-// Fonts). These imports register the same families; the --font-* CSS variables are set in globals.css.
-import '@fontsource/cormorant-garamond/400.css'
-import '@fontsource/cormorant-garamond/400-italic.css'
-import '@fontsource/cormorant-garamond/500.css'
-import '@fontsource/cormorant-garamond/500-italic.css'
-import '@fontsource/cormorant-garamond/600.css'
-import '@fontsource/cormorant-garamond/600-italic.css'
-import '@fontsource-variable/playfair-display'
+// Fonts). One pair for the whole site (ТЗ 18.11, 3): Prata for headings, Manrope for text; the --font-* CSS variables
+// are set in globals.css.
 import '@fontsource/prata/400.css'
-import '@fontsource-variable/inter'
 import '@fontsource-variable/manrope'
 
 export const viewport: Viewport = { themeColor: '#0E5A44', width: 'device-width', initialScale: 1 }
