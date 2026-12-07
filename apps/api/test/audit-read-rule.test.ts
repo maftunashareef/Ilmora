@@ -39,7 +39,7 @@ import { type Route, routesOf } from './support/routes'
  * Not built yet (KNOWN_GAP_N9): while open, the check is the weak one — no `audit.*` row is written by a read — so any
  * shape of the fix trips the alarm; the strict shape above applies once the flag is false.
  */
-const KNOWN_GAP_N9 = true // finding №9 open; when GET admin/audit writes audit.read, set false
+const KNOWN_GAP_N9 = false // №9 closed 07.12 (Шерзод): GET admin/audit writes audit.read with the reader and the filters
 function rule(holds: boolean, what: string) {
   if (KNOWN_GAP_N9) expect(holds, `${what} — now holds: №9 closed, set KNOWN_GAP_N9 = false`).toBe(false)
   else expect(holds, what).toBe(true)
