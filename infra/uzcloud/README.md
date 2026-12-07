@@ -492,11 +492,11 @@ sh /opt/ilmora/infra/uzcloud/compose.sh admin logs worker --since 48h | grep "me
 
 ### Бакет домашних заданий `ilmora-homework`
 
-> **Пока бакета нет (20.11):** создать `ilmora-homework` ключом UzCloud не вышло — AWS CLI падает с
-> `argument of type 'NoneType' is not a container or iterable`. До него архивы ДЗ лежат в закрытом `ilmora-docs`, в своём
-> разделе: `S3_HOMEWORK_BUCKET=ilmora-docs`, файлы — только под `homework/`, загрузки — под `incoming/homework/` (их уже
-> чистит правило `docs-lifecycle.json`). Объём ДЗ считается по префиксу `homework/`. Когда бакет появится — шаги ниже,
-> перенос `rclone move s3:ilmora-docs/homework s3:ilmora-homework/homework` и `S3_HOMEWORK_BUCKET=ilmora-homework`.
+> **С 07.12 бакет есть.** До него (20.11–07.12) архивы ДЗ жили в `ilmora-docs`, раздел `homework/`; к переезду там
+> было пусто — переносить нечего. Бакет создала поддержка UzCloud (25.11, класс Hot); правила (шаг 2) заданы 07.12 с
+> ilmora-admin — контейнером AWS CLI с `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` и
+> `AWS_RESPONSE_CHECKSUM_VALIDATION=when_required`: без них новые версии AWS CLI шлют контрольные суммы, которые
+> хранилище UzCloud, похоже, не принимает (вероятная причина ошибки `NoneType` 20.11).
 
 ТЗ 18.11, раздел 8.4: архивы ДЗ до 1024 МБ. Браузер грузит их **частями прямо в бакет** по ссылкам, подписанным API,
 — через API и диски машин гигабайт не идёт. Бакет закрытый: ни чтения без ключа, ни политики, как у `ilmora-media`;
