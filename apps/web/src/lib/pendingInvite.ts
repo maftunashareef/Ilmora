@@ -7,25 +7,41 @@
  */
 const KEY = 'ilmora:center-invite'
 const TOKEN = /^[A-Za-z0-9_-]{20,120}$/
-let memory: string | null = null
+/**
+ * The token is bound to the account that was signed in when it was taken, or to nobody (security review 20.11, №5): when
+ * another account signs in in this tab — after a sign-out or a forced one — the invitation is dropped; one taken while
+ * signed out goes to whoever signs in first (that is how a student accepts it: open the link, then sign in or register).
+ */
+interface Kept { token: string; owner: string | null }
+let memory: Kept | null = null
+/** Who is signed in now, as the store last said (null: nobody, or not known yet). */
+let viewer: string | null = null
 
-const read = (): string | null => {
-  try { return sessionStorage.getItem(KEY) } catch { return null }
+const OWNER_KEY = 'ilmora:center-invite-owner'
+
+const read = (): Kept | null => {
+  try {
+    const token = sessionStorage.getItem(KEY)
+    return token ? { token, owner: sessionStorage.getItem(OWNER_KEY) || null } : null
+  } catch { return null }
 }
+const keep = (k: Kept | null) => {
+  memory = k
+  try {
+    if (!k) { sessionStorage.removeItem(KEY); sessionStorage.removeItem(OWNER_KEY); return }
+    sessionStorage.setItem(KEY, k.token)
+    if (k.owner) sessionStorage.setItem(OWNER_KEY, k.owner); else sessionStorage.removeItem(OWNER_KEY)
+  } catch { /* private mode: memory only */ }
+}
+const kept = (): Kept | null => { const k = memory ?? read(); return k && TOKEN.test(k.token) ? k : null }
 
 export const pendingInvite = {
   /** Takes the token from the fragment, or returns the one already kept. `stripHash` then clears the address bar. */
   take(): string | null {
     if (typeof window === 'undefined') return null
     const fromHash = window.location.hash.slice(1)
-    if (fromHash) {
-      if (TOKEN.test(fromHash)) {
-        memory = fromHash
-        try { sessionStorage.setItem(KEY, fromHash) } catch { /* private mode: memory only */ }
-      }
-    }
-    const kept = memory ?? read()
-    return kept && TOKEN.test(kept) ? kept : null
+    if (fromHash && TOKEN.test(fromHash)) keep({ token: fromHash, owner: viewer })
+    return kept()?.token ?? null
   },
   /**
    * Takes the fragment out of the address bar and the history entry. Call it after the router has settled (Next.js
@@ -37,11 +53,21 @@ export const pendingInvite = {
   },
   has(): boolean {
     if (typeof window === 'undefined') return false
-    const kept = memory ?? read()
-    return !!kept && TOKEN.test(kept)
+    return !!kept()
+  },
+  /**
+   * The store tells who is signed in (applyAuth). An account other than the one that took the invitation drops it; the
+   * first account to sign in after an invitation taken while signed out becomes its owner.
+   */
+  signedIn(userId: string | null) {
+    viewer = userId
+    if (!userId || typeof window === 'undefined') return
+    const k = kept()
+    if (!k) return
+    if (k.owner === null) keep({ token: k.token, owner: userId })
+    else if (k.owner !== userId) keep(null)
   },
   clear() {
-    memory = null
-    try { sessionStorage.removeItem(KEY) } catch { /* nothing kept */ }
+    keep(null)
   },
 }
