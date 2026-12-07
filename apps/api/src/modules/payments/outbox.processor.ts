@@ -12,6 +12,7 @@ import { RefundsService } from '../enrollment/refunds.service'
 import { SubscriptionService } from '../enrollment/subscription.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { SmsService } from '../sms/sms.service'
+import { purgeStudentCardViews } from '../graduates/company-students.service'
 import { deliverBroadcast } from '../vacancies/institution-vacancies.service'
 import { OutboxService } from './outbox.service'
 import { PaymentsService } from './payments.service'
@@ -53,6 +54,8 @@ export class OutboxProcessor extends WorkerHost implements OnModuleInit {
     // MEDIA_SWEEP_DELETE=true.
     await this.queue.upsertJobScheduler('media-sweep', { pattern: '30 4 * * *', tz: this.env.SCHEDULE_TIMEZONE }, { name: JOBS.maintenance.sweepMedia, data: {} })
     await this.queue.upsertJobScheduler('callback-logs-purge', { every: 24 * 3_600_000 }, { name: JOBS.maintenance.purgeCallbackLogs, data: {} })
+    // The counter of student cards shown to companies keeps only the pages inside its 24-hour window (review 13.11).
+    await this.queue.upsertJobScheduler('student-card-views-purge', { every: 6 * 3_600_000 }, { name: JOBS.maintenance.purgeStudentCardViews, data: {} })
     // Refund requests near their 10-day due date remind the finance admins (offer 6.6, security review №42).
     await this.queue.upsertJobScheduler('refund-reminders', { pattern: '0 10 * * *', tz: this.env.SCHEDULE_TIMEZONE }, { name: JOBS.maintenance.refundReminders, data: {} })
   }
@@ -61,6 +64,7 @@ export class OutboxProcessor extends WorkerHost implements OnModuleInit {
     if (job.name === JOBS.maintenance.expirePayments) return { expired: await this.payments.expireAll() }
     if (job.name === JOBS.maintenance.subscriptionLifecycle) return this.subscriptions.runLifecycleAll()
     if (job.name === JOBS.maintenance.purgeCallbackLogs) return { removed: await this.payments.purgeCallbackLogs() }
+    if (job.name === JOBS.maintenance.purgeStudentCardViews) return { removed: await purgeStudentCardViews(this.prisma) }
     if (job.name === JOBS.maintenance.refundReminders) return this.refunds.remindDue()
     if (job.name === JOBS.maintenance.sweepMedia) return this.media.configured ? TenantContext.system(() => this.media.run()) : { skipped: 'storage not configured' }
     if (job.name === JOBS.maintenance.purgeIncomingDocs) return { removed: this.docs.configured ? await this.docs.purgeIncoming() : 0 }

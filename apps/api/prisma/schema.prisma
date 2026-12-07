@@ -24,6 +24,13 @@ enum Role {
   PLATFORM_ADMIN
   FINANCE_ADMIN
   CENTER_ADMIN
+  /**
+   * Center manager (ТЗ 18.11, 4.2; security review 19.11 №15; Тимур, 23.11): the center's students, invitations, Excel
+   * export and import, reading groups and the journal — not courses and prices, money, staff or the center's settings.
+   * Appointed by the center's administrator; the Super Admin can too, as the support fallback. Belongs to one center
+   * (User.centerId), like CENTER_ADMIN.
+   */
+  CENTER_MANAGER
   TEACHER
   STUDENT
   /** Representative of a registry institution (User.institutionId). */
@@ -484,6 +491,13 @@ model Center {
   /** Opaque code inside the center's standing QR code (/attend/c/<code>); rotating it voids printed codes. */
   checkInCode          String?   @unique
   checkInCodeRotatedAt DateTime?
+  /**
+   * The live code on the center's screen (src/modules/attendance/center-code.ts): its key is derived from the server key
+   * and this version; «Сменить код» raises it and voids every code shown. Nothing secret is stored here.
+   */
+  checkInKeyVersion    Int       @default(0)
+  /** Whether the standing poster code is still accepted; false — only the live code (Тимур decides for old posters). */
+  checkInStaticAllowed Boolean   @default(true)
   /** Location of the center and the radius (metres) a check-in must come from; null = no location check. */
   lat         Float?
   lng         Float?

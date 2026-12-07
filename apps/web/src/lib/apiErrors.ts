@@ -34,6 +34,7 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   weak_password: 'auth.err.password',
   invalid_login: 'auth.err.login',
   login_taken: 'auth.err.loginTaken',
+  center_managers_limit: 'mgr.err.limit',
   phone_taken: 'auth.err.phoneTaken',
   invalid_role: 'auth.err.role',
   // The API's Google sign-in is still on the server until the API team removes it; the web signs in with a login and password only.
@@ -139,6 +140,7 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   refund_above_requested: 'apiError.refundAboveRequested',
   name_locked: 'apiError.nameLocked',
   center_code_invalid: 'attend.center.invalid',
+  center_live_code_off: 'apiError.centerLiveCodeOff',
   refund_reason_text: 'apiError.refundReasonText',
   full: 'capacity.full',
   duplicate: 'builder.duplicate',
@@ -196,7 +198,9 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   // Super Admin
   owner_protected: 'admin.accounts.ownerProtected',
   self_roles: 'admin.accounts.selfRoles',
-  last_owner: 'admin.accounts.lastOwner',
+  owner_server_only: 'admin.accounts.ownerServerOnly',
+  privileged_center_role: 'admin.accounts.privilegedCenterRole',
+  no_roles: 'admin.accounts.noRoles',
   center_admin_needs_center: 'admin.accounts.centerRequired',
   center_not_found: 'admin.accounts.centerNotFound',
   self_delete: 'apiError.forbidden',
@@ -215,6 +219,8 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   import_too_many_rows: 'cs.err.tooManyRows',
   import_has_errors: 'cs.err.importHasErrors',
   session_not_yet: 'journal.notYet',
+  journal_mark_conflict: 'journal.err.markConflict',
+  student_left: 'journal.err.studentLeft',
   qr_read_only: 'journal.err.qrReadOnly',
   // the price calculator (ТЗ 2026-11-18, 9)
   course_price_invalid: 'calc.err.price',

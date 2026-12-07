@@ -197,6 +197,7 @@ sh /opt/ilmora/infra/uzcloud/compose.sh admin --profile migrate run --rm migrate
 Если такой логин уже зарегистрирован на сайте, пароль не спрашивается — аккаунт просто становится владельцем.
 Вход в админку: `https://admin.ilmoraa.uz`. Другие команды: `--remove` (снять права, но не у последнего владельца),
 `--replace` (оставить единственного), `--set-password` (сменить пароль).
+Через сайт и API права Super Admin не выдаются и не снимаются — только этой командой на сервере.
 
 ### 10. Проверка перед открытием
 
@@ -230,6 +231,10 @@ sh /opt/ilmora/infra/uzcloud/compose.sh admin --profile migrate run --rm migrate
 - **Ключ кодов из приложения** (`TOTP_ENCRYPTION_KEY`, нужен с релиза, где министерство и Super Admin входят с кодом):
   на ilmora-admin `openssl rand -hex 32`, строку — в `api.env` как `TOTP_ENCRYPTION_KEY=…`, дальше как в пункте ниже.
   Ключ — только на серверах (и в менеджере паролей), не в чатах и не в GitHub; поставленный ключ не менять.
+- **Ключ меняющегося кода центра** (`CENTER_CODE_KEY`, с релиза, где у центра код на экране меняется каждые 20 с):
+  на ilmora-admin `printf 'CENTER_CODE_KEY=%s\n' "$(openssl rand -hex 32)" >> api.env` — значение на экран не
+  выводится; дальше как в пункте ниже. Без ключа код на экране выключен, наклейки работают как раньше. Потерять или
+  сменить ключ не страшно: коды на экранах обновятся через 20 с; хранить копию не нужно.
 - **Поменять `api.env`** (ключи Payme, Eskiz): правка на ilmora-admin, копия на ilmora-web (`scp -3`, как в
   шаге 7), затем на admin `… compose.sh admin up -d worker`, на web `… compose.sh web up -d api`.
   Адрес для кабинета Payme: `https://ilmoraa.uz/payments/payme` (Click убран 10.11.2026).
@@ -441,6 +446,26 @@ aws s3api put-bucket-lifecycle-configuration --bucket ilmora-docs --lifecycle-co
 Адрес медиа для сайта (`NEXT_PUBLIC_MEDIA_BASE_URL`) задаёт релиз: переменная репозитория `MEDIA_BASE_URL`, по
 умолчанию `https://s3.uzcstorage.uz/ilmora-media`; по нему CSP пускает браузер к хранилищу.
 
+### Журналы — сколько и где хранятся
+
+Проверка безопасности 19.11, №8 и №11. Журналы лежат только на машинах (`docker compose logs`), наружу не уходят:
+мониторинг (Grafana Alloy) отдаёт только цифры.
+
+| Что | Где | Сколько хранится |
+|---|---|---|
+| Запросы к сайту и API: адрес посетителя (IP), метод, путь, ответ | Caddy на ilmora-web | около недели (замер 23.11: 17.11–23.11) — 5 файлов по 20 МБ, старый стирается |
+| API, сайт, воркер, админка, копии, база | контейнеры на обеих машинах | от релиза до релиза — релиз пересоздаёт контейнеры, а с ними и журналы; не больше 100 МБ на контейнер |
+| Redis | ilmora-admin | дольше (с 12.11), но там только служебные сообщения Redis |
+
+Предел у каждого контейнера — `x-logging` в `docker-compose.yml` обеих машин (`json-file`, `max-size: 20m`,
+`max-file: 5`). Срок отдельно не ограничен: при нынешней нагрузке он и так не больше недели. Если журнал Caddy начнёт
+жить заметно дольше (нагрузка упала), — ограничить сроком через `journald`.
+
+Чего в журналах нет: куки и `Authorization` (Caddy не пишет, API вырезает), `Referer`, значения `t` (токен QR урока) и
+`next` (адрес возврата после входа — в нём страница QR), постоянный код центра для QR в пути —
+`/attendance/centers/<код>` и `/attend/c/<код>` (Caddy — фильтр в `web/caddy/Caddyfile`, API — `common/log-path.ts`),
+параметры запроса у API. Что пишет API об ошибках 5xx — правка Шерзода (№8, код ошибки Prisma без данных).
+
 ### Брошенные файлы в `ilmora-media`
 
 Проверка безопасности 19.11, №10. Обложку, баннер, аватар или файл урока браузер загружает в `ilmora-media` сразу под
@@ -467,11 +492,11 @@ sh /opt/ilmora/infra/uzcloud/compose.sh admin logs worker --since 48h | grep "me
 
 ### Бакет домашних заданий `ilmora-homework`
 
-> **Пока бакета нет (20.11):** создать `ilmora-homework` ключом UzCloud не вышло — AWS CLI падает с
-> `argument of type 'NoneType' is not a container or iterable`. До него архивы ДЗ лежат в закрытом `ilmora-docs`, в своём
-> разделе: `S3_HOMEWORK_BUCKET=ilmora-docs`, файлы — только под `homework/`, загрузки — под `incoming/homework/` (их уже
-> чистит правило `docs-lifecycle.json`). Объём ДЗ считается по префиксу `homework/`. Когда бакет появится — шаги ниже,
-> перенос `rclone move s3:ilmora-docs/homework s3:ilmora-homework/homework` и `S3_HOMEWORK_BUCKET=ilmora-homework`.
+> **С 07.12 бакет есть.** До него (20.11–07.12) архивы ДЗ жили в `ilmora-docs`, раздел `homework/`; к переезду там
+> было пусто — переносить нечего. Бакет создала поддержка UzCloud (25.11, класс Hot); правила (шаг 2) заданы 07.12 с
+> ilmora-admin — контейнером AWS CLI с `AWS_REQUEST_CHECKSUM_CALCULATION=when_required` и
+> `AWS_RESPONSE_CHECKSUM_VALIDATION=when_required`: без них новые версии AWS CLI шлют контрольные суммы, которые
+> хранилище UzCloud, похоже, не принимает (вероятная причина ошибки `NoneType` 20.11).
 
 ТЗ 18.11, раздел 8.4: архивы ДЗ до 1024 МБ. Браузер грузит их **частями прямо в бакет** по ссылкам, подписанным API,
 — через API и диски машин гигабайт не идёт. Бакет закрытый: ни чтения без ключа, ни политики, как у `ilmora-media`;

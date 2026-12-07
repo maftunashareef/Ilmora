@@ -279,7 +279,7 @@ export const site: SiteConfig = {
   },
   theme: {
     colors: { ivory: '#FBF3E3', forest: '#0E5A44', charcoal: '#1D211C', champagne: '#CA9A36', sage: '#E3EDE6', white: '#FFFCF5' },
-    fonts: { display: 'Playfair Display', body: 'Manrope' },
+    fonts: { display: 'Prata', body: 'Manrope' },
     radius: 'soft',
   },
   nav: [
@@ -318,7 +318,7 @@ export const site: SiteConfig = {
       { id: 'hw-hero', type: 'richText', enabled: true, title: l('Qanday işlaydi', 'Как это работает', 'How it works'), subtitle: l('ILMORA turli markazlarning muntazam kurslarini bitta oylik abonementga jamlaydi.', 'ILMORA объединяет регулярные курсы разных центров в один месячный абонемент.', 'ILMORA gathers regular courses from different centers into one monthly subscription.'), body: l('Siz muayyan guruhga qöşilasiz, belgilangan jadvalga amal qilasiz va abonementni yangilaganingizda öqişni davom ettirasiz. Har bir kurs narxi şaffof — oylik summa tanlangan kurslar narxlari yiğindisidan iborat.', 'Вы присоединяетесь к конкретной группе, следуете фиксированному расписанию и продолжаете обучение при продлении. Цена каждого курса прозрачна — месячная сумма складывается из цен выбранных курсов.', 'You join a specific group, follow a fixed schedule and continue when you renew. Every course price is transparent: the monthly total is the sum of selected course prices.') },
       { id: 'hw-journey', type: 'journey', enabled: true, title: l('', '', ''), subtitle: l('', '', '') },
       { id: 'hw-steps', type: 'steps', enabled: false, title: l('Uç qadam', 'Три шага', 'Three steps'), subtitle: l('', '', ''), items: [
-        { id: 's1', title: l('Paket', 'Пакет', 'Package'), body: l('Flex — ikki kurs, Winx — uç kurs, Mening töplamim — istalgan sondagi kurs. Paketlardagi kurslar sonini Super Admin belgilaydi.', 'Flex — два курса, Winx — три курса, «Собрать свой набор» — любое число курсов. Число курсов в пакетах задаёт Супер-админ.', 'Flex is two courses, Winx is three, Build your own package takes any number. Super Admin sets the package sizes.') },
+        { id: 's1', title: l('Paket', 'Пакет', 'Package'), body: l('Flex — ikki kurs, Winx — uç kurs, Mening töplamim — istalgan sondagi kurs.', 'Flex — два курса, Winx — три курса, «Собрать свой набор» — любое число курсов.', 'Flex is two courses, Winx is three, Build your own package takes any number.') },
         { id: 's2', title: l('Kurslar', 'Курсы', 'Courses'), body: l('Har bir kurs uçun guruh tanlang. Takroriy tanlov va jadval töqnaşuvi bloklanadi.', 'Выберите группу для каждого курса. Дубликаты и конфликты расписания блокируются.', 'Pick a group for each course. Duplicates and schedule conflicts are blocked.') },
         { id: 's3', title: l('Yangilaş', 'Продление', 'Renewal'), body: l('Har oy yangilang va öşa guruhda davom eting. Kabinetingiz tanlovingizdan yaratiladi.', 'Продлевайте каждый месяц и продолжайте в той же группе. Кабинет строится из вашего выбора.', 'Renew monthly and continue in the same group. Your dashboard is generated from your selection.') },
       ] },
@@ -342,7 +342,7 @@ export const site: SiteConfig = {
     { id: 'f3', q: l('Jadval töqnaşsa nima böladi?', 'Что если расписания пересекаются?', 'What if schedules overlap?'), a: l('Abonement yiğuvçi töqnaşuvni darhol körsatadi va faollaştirişga ruxsat bermaydi. Boşqa guruhni tanlang.', 'Конструктор сразу показывает конфликт и не позволяет активировать. Выберите другую группу.', 'The builder flags the conflict immediately and blocks activation. Choose another group.') },
     { id: 'f4', q: l('Yangilaganda guruhim saqlanib qoladimi?', 'Сохраняется ли моя группа при продлении?', 'Do I keep my group when I renew?'), a: l('Ha. Yangilaganda siz öşa guruhlarda öqişni davom ettirasiz.', 'Да. При продлении вы продолжаете обучение в тех же группах.', 'Yes. When you renew, you continue in the same groups.') },
     { id: 'f5', q: l('Ommaviy video kursga bepul kiriş beradimi?', 'Даёт ли публичное видео бесплатный доступ к курсу?', 'Does a public video give free course access?'), a: l('Yöq. Köriniş va röyxatdan ötiş alohida: ommaviy sahifa yoki video pullik guruhda örin bermaydi.', 'Нет. Видимость и зачисление разделены: публичная страница или видео не даёт места в платной группе.', 'No. Visibility and enrollment are separate: a public page or video doesn’t grant a seat in a paid group.') },
-    { id: 'f6', q: l('Yopiq materiallarni kim köradi?', 'Кто видит приватные материалы?', 'Who sees private materials?'), a: l('Faqat öqituvçi, vakolatli Super Admin va öqituvçi tanlagan talabalar yoki guruhlar.', 'Только преподаватель, уполномоченный Супер-админ и выбранные преподавателем студенты или группы.', 'Only the teacher, authorized Super Admin, and the students or groups the teacher selected.') },
+    { id: 'f6', q: l('Yopiq materiallarni kim köradi?', 'Кто видит приватные материалы?', 'Who sees private materials?'), a: l('Faqat öqituvçi va u tanlagan talabalar yoki guruhlar.', 'Только преподаватель и выбранные им студенты или группы.', 'Only the teacher and the students or groups the teacher selected.') },
   ],
   features: { teacherChannels: true, savedItems: true, centerInquiry: true, scrollVideo: true, threeD: true, announcements: true, faq: true, publicSearch: true },
   permissions: {

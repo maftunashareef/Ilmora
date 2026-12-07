@@ -31,11 +31,7 @@ const KNOWN_GAP = new Set([
   'n6-detail', // №6: the teacher's detail returns every hand-in of every student
   'n6-my-detail', // №6: the student's detail returns every own hand-in
   // №7 — closed 23.11 (Шерзод): the grade names the hand-in (submissionId), the service grades that one.
-  'n10-month', // №10: month 9999-12 → nextMonth «10000-01» → Invalid Date → PrismaClientValidationError → 500
-  'n10-mark-race', // №10: the second of two concurrent first marks of a cell throws raw P2002 from the service
-  'n10-left-mark', // №10: setMark does not look at the record's status: a LEFT student can be marked
-  'n10-patch-due', // №10: update() takes a past dueAt, create() refuses it
-  'n10-accept-race', // №10: acceptInvite racing on unique [centerId, userId] throws raw P2002 from the service
+  // №10 — closed 23.11 (Шерзод): a real month only, a clear 409 for the mark and acceptance races, no marks after LEFT, no past deadline on edit.
 ])
 /** Keys whose test needs no database (the others are checked in CI only). */
 const NO_DB_KEYS = ['n7-schema']

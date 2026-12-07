@@ -109,11 +109,30 @@ describe.skipIf(!DB_AVAILABLE)('Help with the contract fee (ТЗ 5.3)', () => {
       expect(sent[0].userIds.sort()).toEqual([s.softCo.actor.id, s.otherIt.actor.id].sort())
       expect(JSON.stringify(sent[0].params)).not.toContain('Aziz')
       expect(await ctx.prisma.client.studentConsent.findMany({ where: { userId: me.id, kind: 'CONTRACT_HELP_CARD' }, select: { ip: true, revokedAt: true } })).toEqual([{ ip: '10.0.0.2', revokedAt: null }])
+      // The consent of the form is in the audit log, like one given on «Мои согласия» (review 13.11).
+      const consent = await ctx.prisma.client.studentConsent.findFirstOrThrow({ where: { userId: me.id, kind: 'CONTRACT_HELP_CARD' }, select: { id: true } })
+      expect(await ctx.prisma.client.auditEvent.findMany({ where: { action: 'student.consent.give', entityId: consent.id }, select: { entityType: true, reason: true, after: true } }))
+        .toEqual([{ entityType: 'StudentConsent', reason: 'contract_help_form', after: expect.objectContaining({ kind: 'CONTRACT_HELP_CARD', userId: me.id }) }])
       await expect(service.create(s.tenantId, me, INPUT)).rejects.toMatchObject({ code: 'contract_help_exists' })
       // After withdrawing, a new one can be made; «any region» stores no region.
       expect((await service.withdraw(me)).status).toBe('WITHDRAWN')
       await expect(service.withdraw(me)).rejects.toMatchObject({ code: 'not_found' })
       expect(await service.create(s.tenantId, me, { ...INPUT, workRegion: 'ANY' })).toMatchObject({ status: 'ACTIVE', workRegion: null })
+      // The consent was in force: no second row and no second audit row.
+      expect(await ctx.prisma.client.studentConsent.count({ where: { userId: me.id, kind: 'CONTRACT_HELP_CARD' } })).toBe(1)
+      expect(await ctx.prisma.client.auditEvent.count({ where: { action: 'student.consent.give', entityType: 'StudentConsent', after: { path: ['userId'], equals: me.id } } })).toBe(1)
+    })
+  })
+
+  it('the consent of the form and its audit row are one transaction: an audit row that fails leaves no consent and no request', async () => {
+    const s = await setup('ch-consent-tx')
+    await s.inT(async () => {
+      const me = await s.student(s.studying())
+      const failing = { record: async () => { throw new Error('audit down') } } as unknown as typeof ctx.audit
+      const broken = new ContractHelpService(ctx.prisma, ctx.audit, notifications, contacts, new StudentsService(ctx.prisma, failing, notifications, new RegistryService(ctx.prisma, ctx.audit)))
+      await expect(broken.create(s.tenantId, me, INPUT)).rejects.toThrow('audit down')
+      expect(await ctx.prisma.client.studentConsent.count({ where: { userId: me.id, kind: 'CONTRACT_HELP_CARD' } })).toBe(0)
+      expect(await ctx.prisma.client.contractHelpRequest.count({ where: { userId: me.id } })).toBe(0)
     })
   })
 
@@ -262,10 +281,15 @@ describe.skipIf(!DB_AVAILABLE)('Help with the contract fee (ТЗ 5.3)', () => {
       const me = await s.student(minor)
       const req = await service.create(s.tenantId, me, INPUT)
       expect((await service.card(s.softCo.actor, req.id)).age).toBe(16)
-      // The parent's consent taken back (straight in the journal): the card is hidden; the questionnaire is incomplete again.
+      // The parent's consent taken back (straight in the journal): the card is hidden; a new request is refused — with the
+      // real reason, the parent's consent, not «fill in the questionnaire» (review 13.11) — and nothing is written.
       await ctx.prisma.client.studentConsent.updateMany({ where: { userId: me.id, kind: 'PARENT_CONSENT' }, data: { revokedAt: new Date() } })
       expect(await service.feed(s.softCo.actor, {})).toEqual([])
       await service.withdraw(me)
+      await expect(service.create(s.tenantId, me, INPUT)).rejects.toMatchObject({ code: 'parent_consent_required', status: 422 })
+      expect(await ctx.prisma.client.contractHelpRequest.count({ where: { userId: me.id, status: 'ACTIVE' } })).toBe(0)
+      // The questionnaire itself made incomplete as well: then the questionnaire is the reason.
+      await ctx.prisma.client.studentProfile.update({ where: { userId: me.id }, data: { parentName: null } })
       await expect(service.create(s.tenantId, me, INPUT)).rejects.toMatchObject({ code: 'questionnaire_incomplete' })
     })
   })

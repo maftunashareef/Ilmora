@@ -1,3 +1,4 @@
+'use client'
 import { useState } from 'react'
 import { Link } from '@/lib/router'
 import { useSearchParams } from '@/lib/routerHooks'
@@ -23,6 +24,8 @@ import { CentersShowcase } from '../../components/center/CentersShowcase'
 import { DiscountShowcase } from '../../components/course/DiscountShowcase'
 import { JourneySection as Journey } from '../../components/JourneySteps'
 
+/** The hero film is short (about 10 s) and read as too fast when looped: play it at 0.75×. */
+const HERO_VIDEO_RATE = 0.75
 const Scene3D = dynamic(() => import('../../components/three/Scene3D').then((m) => m.Scene3D), { ssr: false })
 const ScrollVideo = dynamic(() => import('../../components/three/ScrollVideo').then((m) => m.ScrollVideo), { ssr: false })
 
@@ -31,7 +34,13 @@ export function TemplatePage({ page }: { page: PageKey }) {
   const sections = useStore((s) => s.site.pages[page])
   return (
     <div>
-      {sections.filter((s) => s.enabled).map((s) => <SectionRenderer key={s.id} section={s} />)}
+      {sections.filter((s) => s.enabled).map((s, i) =>
+        // Below the first screen the browser skips styling and layout of a section until it nears the viewport —
+        // on a phone that is most of the first-load work of a long page. Not for the sticky scroll-video story.
+        i === 0 || s.type === 'hero' || s.type === 'furnitureStory'
+          ? <SectionRenderer key={s.id} section={s} />
+          : <div key={s.id} className="cv-auto"><SectionRenderer section={s} /></div>,
+      )}
     </div>
   )
 }
@@ -74,7 +83,7 @@ function Hero() {
   const nCats = useStore((s) => s.categories.length)
   return (
     <section className="relative isolate flex min-h-[100svh] flex-col overflow-hidden bg-charcoal text-ivory">
-      <BackgroundVideo src={withBase(media.heroVideoUrl)} poster={withBase(media.heroPosterUrl)} note={t('home.heroVideoNote')} />
+      <BackgroundVideo src={withBase(media.heroVideoUrl)} poster={withBase(media.heroPosterUrl)} note={t('home.heroVideoNote')} rate={HERO_VIDEO_RATE} />
       {/* Semi-transparent dark-green overlay over the film so the text and buttons stay readable, then a soft hand-off into the ivory page */}
       <div className="pointer-events-none absolute inset-0" style={{ background: 'rgba(0, 30, 20, 0.6)' }} aria-hidden="true" />
       <div className="pointer-events-none absolute inset-x-0 bottom-0 h-40 bg-gradient-to-t from-ivory via-ivory/40 to-transparent" aria-hidden="true" />

@@ -47,7 +47,7 @@ export function MinistryInstitution() {
       />
       {inst.pendingChanges && <Notice className="mb-5">{t('min.inst.pendingChanges')}</Notice>}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-[minmax(0,1fr)_20rem]">
         <Card padded={false}>
           <div className="flex items-center justify-between gap-3 border-b border-charcoal/10 px-5 py-3.5">
             <h2 className="font-display text-lg text-charcoal">{t('rev.directions')}</h2>
@@ -55,7 +55,7 @@ export function MinistryInstitution() {
           </div>
           {inst.directions.length === 0 ? <p className="px-5 py-6 text-sm text-charcoal/55">{t('min.inst.noDirections')}</p> : (
             <div className="overflow-x-auto">
-              <table className="w-full min-w-[30rem] text-sm">
+              <table className="table-cards w-full min-w-[30rem] text-sm">
                 <thead>
                   <tr className="bg-sage/30 text-left text-xs text-charcoal/60">
                     <th scope="col" className="px-4 py-2.5 font-medium">{t('min.inst.direction')}</th>

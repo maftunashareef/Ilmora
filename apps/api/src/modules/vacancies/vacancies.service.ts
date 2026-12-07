@@ -239,15 +239,22 @@ export class VacanciesService {
     return dto
   }
 
-  /** «Откликнуться»: one application per vacancy; the questionnaire must be complete — the company gets the full card. */
+  /** «Откликнуться»: one application per vacancy; the questionnaire must be complete (a minor's — with the parent's consent in force) — the company gets the full card. */
   async apply(tenantId: string, actor: RequestActor, id: string, input: ApplyInput): Promise<VacancyDto> {
     const v = await this.prisma.client.vacancy.findFirst({ where: { id, ...this.visible() }, select: { id: true, title: true, companyId: true } })
     if (!v) throw AppError.notFound('Vacancy')
-    if (!(await this.students.questionnaire(actor)).complete) throw AppError.invalid('questionnaire_incomplete', 'Fill in the questionnaire first')
+    // A complete questionnaire and, for a minor, the parent's consent in force — each refused with its own code.
+    await this.students.requireReady(actor)
     let applicationId: string
     try {
-      // Applying is the consent: the company keeps the contacts the student had now (security review №15).
-      applicationId = (await this.prisma.client.vacancyApplication.create({ data: { tenantId, vacancyId: id, userId: actor.id, note: input.note ?? null, ...(await this.contacts.snapshotOf(actor.id)) }, select: { id: true } })).id
+      // Applying is the consent: the company keeps the contacts the student had now (security review №15). The parent's
+      // consent is looked at again under the journal lock in the same transaction: taken back after `requireReady`, it gives no application.
+      // The contacts are copied after the lock too: an account deleted meanwhile (its deletion takes the same lock) is refused above.
+      applicationId = await this.prisma.client.$transaction(async (tx) => {
+        await this.students.requireParentConsentIn(tx, actor.id, new Date())
+        const snapshot = await this.contacts.snapshotOf(actor.id)
+        return (await tx.vacancyApplication.create({ data: { tenantId, vacancyId: id, userId: actor.id, note: input.note ?? null, ...snapshot }, select: { id: true } })).id
+      })
     } catch (err) {
       if (isUniqueViolation(err)) throw AppError.conflict('application_exists', 'You have already applied')
       throw err

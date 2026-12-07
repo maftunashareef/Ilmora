@@ -1,7 +1,7 @@
 import { randomUUID } from 'node:crypto'
 import { Inject, Injectable } from '@nestjs/common'
 import {
-  attendancePercent, countsAsAttended, EXPORT_EXTRA_COLUMNS, foldForSearch, formatUzPhone, GROUPS_SEPARATOR, IMPORT_COLUMNS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS,
+  attendancePercent, countsAsAttended, EXPORT_EXTRA_COLUMNS, foldForSearch, FULL_NAME_MAX, formatUzPhone, GROUPS_SEPARATOR, IMPORT_COLUMNS, IMPORT_MAX_BYTES, IMPORT_MAX_ROWS,
   INVITE_SENDS_MAX, INVITE_TTL_DAYS, inviteState, inviteUrl, isMinorOn, maskPhone, normalizeUzPhone, parseSheetDate, pick, registrySearchKey, translate,
   type ImportColumnKey, type ImportRowError, type InviteState, type L, type Lang, type RegistryInstitutionType, type TKey,
 } from '@ilmora/shared'
@@ -90,6 +90,15 @@ export class CenterStudentsService {
 
   private assertWritable(center: { status: string }) {
     if (center.status === 'BLOCKED' || center.status === 'REJECTED') throw AppError.forbidden('This center is blocked', { code: 'center_blocked' })
+  }
+
+  /**
+   * A blocked or rejected center no longer reads or exports its students — children's data among them (проверка
+   * безопасности 20.11, №9); the Super Admin still does, for support.
+   */
+  private assertReadable(center: { status: string }, actor: RequestActor) {
+    if (actor.roles.includes('PLATFORM_ADMIN')) return
+    this.assertWritable(center)
   }
 
   /** Invitations reach other people's accounts: only an approved center sends them (as with teachers). */
@@ -242,6 +251,7 @@ export class CenterStudentsService {
 
   async roster(tenantId: string, actor: RequestActor, q: RosterQuery) {
     const center = await this.own(tenantId, actor)
+    this.assertReadable(center, actor)
     await this.syncIlmora(tenantId, center.id)
     const archive = q.archive === '1'
     const [rows, groups] = await Promise.all([this.load(tenantId, center.id, archive ? { status: 'LEFT' } : { status: { not: 'LEFT' } }), this.centerGroups(tenantId, center.id)])
@@ -250,6 +260,7 @@ export class CenterStudentsService {
 
   async detail(tenantId: string, actor: RequestActor, id: string) {
     const center = await this.own(tenantId, actor)
+    this.assertReadable(center, actor)
     const [row] = await this.load(tenantId, center.id, { id })
     if (!row) throw AppError.notFound('Student')
     return { center: { id: center.id, name: center.name }, student: row }
@@ -260,7 +271,7 @@ export class CenterStudentsService {
   private clean(raw: RawFields, today: string): { value?: CleanFields; errors: ImportRowError[] } {
     const errors: ImportRowError[] = []
     const fullName = (raw.fullName ?? '').replace(/\s+/g, ' ').trim()
-    if (fullName.length < 2 || fullName.length > 120) errors.push('fullName')
+    if (fullName.length < 2 || fullName.length > FULL_NAME_MAX) errors.push('fullName')
     const birth = raw.birthDate ?? ''
     if (!isCalendarDate(birth) || birth > today || birth < '1900-01-01') errors.push('birthDate')
     const minor = isCalendarDate(birth) && isMinorOn(birth, today)
@@ -277,7 +288,8 @@ export class CenterStudentsService {
       if (p.ok) parentPhoneE164 = p.e164
       else errors.push('parentPhone')
     }
-    if (minor && (!parentName || parentName.length < 2)) errors.push('parentName')
+    // The file is not checked by the request schema: the parent's name has the same limit as the form's (№9, 20.11).
+    if ((minor && (!parentName || parentName.length < 2)) || (parentName && parentName.length > FULL_NAME_MAX)) errors.push('parentName')
     if (minor && !parentPhoneE164 && !errors.includes('parentPhone')) errors.push('parentPhone')
     const studyYear = raw.studyYear ?? null
     if (studyYear !== null && (!Number.isInteger(studyYear) || studyYear < 1 || studyYear > 11)) errors.push('studyYear')
@@ -474,16 +486,30 @@ export class CenterStudentsService {
     }
     if (body.studyYear !== undefined) study.studyYear = body.studyYear
     const now = new Date()
+    // The same account linked to this center meanwhile (another acceptance, the ILMORA list): a clear 409, not a 500 (№10).
+    try {
+      await this.claimInvite(tenantId, actor, record, existing, study, body.token, now)
+    } catch (err) {
+      if ((err as { code?: string }).code === 'P2002') throw AppError.conflict('invite_already_member', 'You are already on this center’s list')
+      throw err
+    }
+    return { ok: true as const, centerName: record.center.name }
+  }
+
+  /** The record is linked to the account and the link stops working, with the audit row, in one transaction. */
+  private async claimInvite(
+    tenantId: string, actor: RequestActor, record: { id: string; centerId: string }, existing: { id: string } | null,
+    study: Prisma.CenterStudentUncheckedUpdateInput, token: string, now: Date,
+  ) {
     await this.prisma.tx(async (tx) => {
       if (existing) await tx.centerStudent.delete({ where: { id: existing.id } })
       const claimed = await tx.centerStudent.updateMany({
-        where: { id: record.id, status: { not: 'LEFT' }, inviteTokenHash: sha256(body.token), inviteAcceptedAt: null, inviteExpiresAt: { gt: now } },
+        where: { id: record.id, status: { not: 'LEFT' }, inviteTokenHash: sha256(token), inviteAcceptedAt: null, inviteExpiresAt: { gt: now } },
         data: { ...study, userId: actor.id, inviteAcceptedAt: now, inviteTokenHash: null },
       })
       if (claimed.count !== 1) throw AppError.invalid('invite_invalid', 'The invitation link does not work')
       await this.audit.record({ tx, action: 'center.student_invite_accept', entityType: 'CenterStudent', entityId: record.id, after: { centerId: record.centerId, userId: actor.id, replaced: existing?.id ?? null } })
     })
-    return { ok: true as const, centerName: record.center.name }
   }
 
   /** The student's own records at centers (their cabinet): where they study, the groups, and «leave». */
@@ -529,6 +555,7 @@ export class CenterStudentsService {
    */
   async exportFile(tenantId: string, actor: RequestActor, q: RosterExportQuery): Promise<{ file: Buffer; filename: string; rows: number }> {
     const center = await this.own(tenantId, actor)
+    this.assertReadable(center, actor)
     const lang = q.lang
     const template = q.template === '1'
     const header = [...IMPORT_COLUMNS.map((c) => translate(lang, c.label as TKey)), ...(template ? [] : EXPORT_EXTRA_COLUMNS.map((c) => translate(lang, c.label as TKey)))]

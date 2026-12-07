@@ -55,6 +55,8 @@ function AskForm({ onDone }: { onDone: () => void }) {
   const bad = (k: (typeof problems)[number]) => touched && problems.includes(k)
   const missing = isApiError(failure) && failure.code === 'contract_help_profile' ? ((failure.details as { missing?: string[] } | undefined)?.missing ?? []) : []
   const incomplete = isApiError(failure) && failure.code === 'questionnaire_incomplete'
+  // A minor without the parent's consent in force: given on «Мои согласия», not in the questionnaire (review 13.11).
+  const noParent = isApiError(failure) && failure.code === 'parent_consent_required'
   const send = async () => {
     setTouched(true)
     if (problems.length) return
@@ -101,7 +103,12 @@ function AskForm({ onDone }: { onDone: () => void }) {
           <span className="flex flex-wrap items-center justify-between gap-3">{apiErrorText(failure, lang)}<LinkButton to="/student/questionnaire" size="sm" variant="secondary">{t('st.openQuestionnaire')}</LinkButton></span>
         </Notice>
       )}
-      {failure != null && !missing.length && !incomplete && <Notice tone="warn" className="mt-4">{apiErrorText(failure, lang)}</Notice>}
+      {noParent && (
+        <Notice tone="warn" className="mt-4">
+          <span className="flex flex-wrap items-center justify-between gap-3">{apiErrorText(failure, lang)}<LinkButton to="/student/consents" size="sm" variant="secondary">{t('st.c.title')}</LinkButton></span>
+        </Notice>
+      )}
+      {failure != null && !missing.length && !incomplete && !noParent && <Notice tone="warn" className="mt-4">{apiErrorText(failure, lang)}</Notice>}
       <div className="mt-5 flex justify-end">
         <Button disabled={busy} onClick={() => void send()}>{busy ? <Icon name="refresh" className="h-4 w-4 animate-spin" /> : <Icon name="check" className="h-4 w-4" />}{t('st.h.send')}</Button>
       </div>
