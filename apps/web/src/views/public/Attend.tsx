@@ -4,6 +4,7 @@ import { Button, Card, Eyebrow, Icon, LinkButton, Notice } from '../../component
 import { useT } from '../../i18n/useT'
 import { api } from '../../lib/api'
 import { apiErrorText } from '../../lib/apiErrors'
+import { attendToken, stripTokenFromAddress } from '../../lib/attendToken'
 import { formatDayMonth, formatTime } from '../../lib/format'
 import { Link } from '../../lib/router'
 import { useNavigate, useParams, useSearchParams } from '../../lib/routerHooks'
@@ -12,13 +13,15 @@ import { type CheckInOutcome, useStore } from '../../store/useStore'
 interface LinkInfo { session: { id: string; date: string; startsAt: string; endsAt: string; status: string; attendanceOpen: boolean }; courseTitle: Record<string, string>; groupName: string }
 
 /**
- * Opened from a session QR code: /attend/:sessionId?t=<token>.
+ * Opened from a session QR code: /attend/:sessionId?t=<token>. The token leaves the address at once and is kept in
+ * memory (lib/attendToken, security review 19.11, №12).
  * The check-in itself is an authenticated POST made by this page after sign-in — link previews never record anything.
  */
 export function AttendPage() {
   const { sessionId = '' } = useParams<{ sessionId: string }>()
   const [params] = useSearchParams()
-  const token = params.get('t') ?? ''
+  // Read once: from the QR address, or — back from sign-in — from this tab's memory (№12). The address loses `t` below.
+  const [token] = useState(() => params.get('t') || attendToken.get(sessionId))
   const { t, tr, lang } = useT()
   const nav = useNavigate()
   const auth = useStore((s) => s.auth)
@@ -28,6 +31,12 @@ export function AttendPage() {
   // A failed request (no connection, server error, too many attempts) is not «invalid link»: it is shown as is, with a retry (М13).
   const [failure, setFailure] = useState<unknown>(null)
   const [busy, setBusy] = useState(false)
+
+  useEffect(() => {
+    if (!sessionId || !token) return
+    attendToken.remember(sessionId, token)
+    stripTokenFromAddress()
+  }, [sessionId, token])
 
   useEffect(() => {
     if (!sessionId) return
@@ -40,7 +49,7 @@ export function AttendPage() {
     if (auth.status !== 'authenticated' || !token || !sessionId || result || busy || failure != null) return
     setBusy(true)
     checkIn({ sessionId, token })
-      .then(setResult, setFailure)
+      .then((r) => { setResult(r); attendToken.forget() }, setFailure)
       .finally(() => setBusy(false))
   }, [auth.status, token, sessionId, result, busy, failure, checkIn])
 
@@ -67,7 +76,8 @@ export function AttendPage() {
                     ? { icon: 'warn', tone: 'warn' as const, title: t('attend.failed'), body: apiErrorText(failure, lang) }
                     : null
 
-  const returnTo = `/attend/${sessionId}?t=${encodeURIComponent(token)}`
+  // The way back after sign-in carries no token: it waits in memory (№12).
+  const returnTo = `/attend/${sessionId}`
 
   return (
     <div className="container-x py-14 lg:py-20">
