@@ -140,6 +140,7 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   refund_above_requested: 'apiError.refundAboveRequested',
   name_locked: 'apiError.nameLocked',
   center_code_invalid: 'attend.center.invalid',
+  center_live_code_off: 'apiError.centerLiveCodeOff',
   refund_reason_text: 'apiError.refundReasonText',
   full: 'capacity.full',
   duplicate: 'builder.duplicate',
