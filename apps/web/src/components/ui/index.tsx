@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link } from '@/lib/router'
 import { useT } from '../../i18n/useT'
+import { safeHref } from '../../lib/safeHref'
 import type { L } from '../../types'
 import { LANGS } from '../../i18n/translations'
 import { cx } from './helpers'
@@ -34,9 +35,20 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
   )
 }
 
+/** A link someone saved (a homework link, a submission): an <a> only for a site path or https to a named host (security
+ * review 19.11, №3); anything else is shown as plain text, never as something to click. */
+export function SafeLink({ href, className, children }: { href: string | null | undefined; className?: string; children: ReactNode }) {
+  const safe = safeHref(href)
+  return safe ? <a href={safe} target="_blank" rel="noopener noreferrer" className={className}>{children}</a> : <span className={className}>{children}</span>
+}
+
 export function LinkButton({ to, variant = 'primary', size = 'md', className, children, external }: { to: string; variant?: Variant; size?: Size; className?: string; children: ReactNode; external?: boolean }) {
   const cls = cx('arrow-nudge inline-flex items-center justify-center rounded-control font-medium tracking-tight transition duration-200', variantCls[variant], sizeCls[size], className)
-  if (external) return <a href={to} target="_blank" rel="noopener noreferrer" className={cls}>{children}</a>
+  if (external) {
+    // A saved link from a teacher or a center: only a site path or https to a named host (security review 19.11, №3).
+    const href = safeHref(to)
+    return href ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{children}</a> : <span aria-disabled="true" className={cx(cls, 'pointer-events-none opacity-50')}>{children}</span>
+  }
   return <Link to={to} className={cls}>{children}</Link>
 }
 

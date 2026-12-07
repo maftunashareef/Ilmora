@@ -1,4 +1,4 @@
-import { activePercent, countLabel, finalPriceSom, isOnlineCourse, NOUNS } from '@ilmora/shared'
+import { activePercent, countLabel, finalPriceSom, isOnlineCourse, isSafeExternalUrl, NOUNS } from '@ilmora/shared'
 import { Link } from '@/lib/router'
 import { useT } from '../../i18n/useT'
 import { formatPercent, formatSom } from '../../lib/format'
@@ -312,9 +312,9 @@ export function CourseCard({ course, showInternal, compact }: { course: Course; 
             {salePercent > 0 ? <span className="min-w-0 text-[11px] font-semibold leading-snug text-forest">{t('discounts.save', { price: formatSom(course.price - finalPriceSom(course), lang) })}</span> : <span />}
           <div className="flex shrink-0 items-center gap-2">
           <SaveButton courseId={course.id} />
-          {online && course.externalUrl && (
+          {online && isSafeExternalUrl(course.externalUrl) && (
             <a
-              href={course.externalUrl}
+              href={course.externalUrl as string}
               target="_blank"
               rel="noopener noreferrer"
               aria-label={`${t('online.openOnProvider')}: ${course.providerName ?? ''}`}

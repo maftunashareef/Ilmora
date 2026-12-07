@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { HOMEWORK_GRADES, HOMEWORK_SUBMIT_MODES, isSafeExternalUrl, type HomeworkSubmitMode } from '@ilmora/shared'
 import { fromTashkentInput, linesToLinks, tashkentDateTime, toTashkentInput } from '../../components/homework/homeworkFormat'
-import { Badge, Button, EmptyState, Field, Icon, Input, Modal, Notice, PageTitle, Textarea } from '../../components/ui'
+import { Badge, Button, EmptyState, Field, Icon, Input, Modal, Notice, PageTitle, SafeLink, Textarea } from '../../components/ui'
 import { useT } from '../../i18n/useT'
 import { isApiError } from '../../lib/api'
 import { apiErrorText } from '../../lib/apiErrors'
@@ -112,7 +112,7 @@ function HomeworkReview({ id, onClose }: { id: string; onClose: () => void }) {
       {!data ? <p className="text-sm text-charcoal/55">{t('common.loading')}</p> : (
         <div>
           <p className="whitespace-pre-wrap text-sm text-charcoal/80">{data.homework.description}</p>
-          {data.homework.links.length > 0 && <ul className="mt-2 space-y-1 text-sm">{data.homework.links.map((l) => <li key={l}><a href={l} target="_blank" rel="noopener noreferrer" className="break-all text-forest underline">{l}</a></li>)}</ul>}
+          {data.homework.links.length > 0 && <ul className="mt-2 space-y-1 text-sm">{data.homework.links.map((l) => <li key={l}><SafeLink href={l} className="break-all text-forest underline">{l}</SafeLink></li>)}</ul>}
           <p className="mt-2 text-xs text-charcoal/55">{t('hw.dueAt', { date: tashkentDateTime(data.homework.dueAt, lang) })}</p>
           {data.students.length === 0 && <EmptyState title={t('journal.noStudents')} />}
           <ul className="mt-5 space-y-3">
@@ -129,8 +129,8 @@ function HomeworkReview({ id, onClose }: { id: string; onClose: () => void }) {
                     <div className="mt-3 rounded-control bg-ivory/70 p-3 text-sm">
                       <div className="text-xs text-charcoal/50">{t('hw.submittedAt', { date: tashkentDateTime(st.last.submittedAt, lang) })}</div>
                       {st.last.text && <p className="mt-1 whitespace-pre-wrap text-charcoal/85">{st.last.text}</p>}
-                      {st.last.link && <a href={st.last.link} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-forest underline">{st.last.link}</a>}
-                      {st.history.length > 0 && <details className="mt-2 text-xs text-charcoal/60"><summary>{t('hw.history')} · {st.history.length}</summary><ul className="mt-1 space-y-1">{st.history.map((h) => <li key={h.id}>{tashkentDateTime(h.submittedAt, lang)}{h.link && <> · <a href={h.link} target="_blank" rel="noopener noreferrer" className="break-all underline">{h.link}</a></>}{h.text && <> · {h.text.slice(0, 120)}</>}</li>)}</ul></details>}
+                      {st.last.link && <SafeLink href={st.last.link} className="mt-1 block break-all text-forest underline">{st.last.link}</SafeLink>}
+                      {st.history.length > 0 && <details className="mt-2 text-xs text-charcoal/60"><summary>{t('hw.history')} · {st.history.length}</summary><ul className="mt-1 space-y-1">{st.history.map((h) => <li key={h.id}>{tashkentDateTime(h.submittedAt, lang)}{h.link && <> · <SafeLink href={h.link} className="break-all underline">{h.link}</SafeLink></>}{h.text && <> · {h.text.slice(0, 120)}</>}</li>)}</ul></details>}
                     </div>
                   )}
                   <div className="mt-3 grid gap-3 sm:grid-cols-[8rem_1fr_auto]">

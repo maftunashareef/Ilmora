@@ -2,7 +2,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { isSafeExternalUrl } from '@ilmora/shared'
 import { tashkentDateTime } from '../../components/homework/homeworkFormat'
-import { Badge, Button, EmptyState, Field, Input, Modal, Notice, PageTitle, Textarea } from '../../components/ui'
+import { Badge, Button, EmptyState, Field, Input, Modal, Notice, PageTitle, SafeLink, Textarea } from '../../components/ui'
 import { useT } from '../../i18n/useT'
 import { isApiError } from '../../lib/api'
 import { apiErrorText } from '../../lib/apiErrors'
@@ -67,7 +67,7 @@ function HomeworkDetail({ id, onClose }: { id: string; onClose: () => void }) {
       {!data ? <p className="text-sm text-charcoal/55">{t('common.loading')}</p> : (
         <div>
           <p className="whitespace-pre-wrap text-sm text-charcoal/80">{data.homework.description}</p>
-          {data.homework.links.length > 0 && <ul className="mt-2 space-y-1 text-sm">{data.homework.links.map((l) => <li key={l}><a href={l} target="_blank" rel="noopener noreferrer" className="break-all text-forest underline">{l}</a></li>)}</ul>}
+          {data.homework.links.length > 0 && <ul className="mt-2 space-y-1 text-sm">{data.homework.links.map((l) => <li key={l}><SafeLink href={l} className="break-all text-forest underline">{l}</SafeLink></li>)}</ul>}
           <p className="mt-2 text-xs text-charcoal/55">{t('hw.dueAt', { date: tashkentDateTime(data.deadline, lang) })}</p>
           {data.submissions[0] && (
             <div className="mt-4 rounded-control bg-ivory/70 p-3 text-sm">
@@ -90,7 +90,7 @@ function HomeworkDetail({ id, onClose }: { id: string; onClose: () => void }) {
                   <li key={s.id} className="rounded-control border border-charcoal/10 p-3">
                     <div className="text-xs text-charcoal/50">{t('hw.submittedAt', { date: tashkentDateTime(s.submittedAt, lang) })}{s.grade ? ` · ${t('hw.graded', { grade: s.grade })}` : ''}</div>
                     {s.text && <p className="mt-1 whitespace-pre-wrap text-charcoal/85">{s.text}</p>}
-                    {s.link && <a href={s.link} target="_blank" rel="noopener noreferrer" className="mt-1 block break-all text-forest underline">{s.link}</a>}
+                    {s.link && <SafeLink href={s.link} className="mt-1 block break-all text-forest underline">{s.link}</SafeLink>}
                   </li>
                 ))}
               </ul>
