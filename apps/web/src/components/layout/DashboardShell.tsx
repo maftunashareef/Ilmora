@@ -1,5 +1,5 @@
 import Image from 'next/image'
-import { useEffect, useState, type ReactNode } from 'react'
+import { Fragment, useEffect, useState, type ReactNode } from 'react'
 import { Link, NavLink, Outlet } from '@/lib/router'
 import { useLocation } from '@/lib/routerHooks'
 import { useT } from '../../i18n/useT'
@@ -11,9 +11,14 @@ import { Icon } from '../ui'
 import { cx } from '../ui/helpers'
 import { LangSwitcher, RoleSwitcher } from './Switchers'
 
-export interface DashNavItem { id: string; to: string; label: string; icon: string; end?: boolean }
+/** `group` — a heading the item sits under; consecutive items with the same group share one heading. */
+export interface DashNavItem { id: string; to: string; label: string; icon: string; end?: boolean; group?: string }
 
-export function DashboardShell({ title, subtitle, items, role, extra, notice }: { title: string; subtitle?: string; items: DashNavItem[]; role: Role; extra?: ReactNode; notice?: ReactNode }) {
+/**
+ * `calm` — the new minimal look (ТЗ 18.11, 3), turned on cabinet by cabinet: no «Viewing as» line and no footnote under
+ * the menu; cards inside lose their shadows (`.dash-calm` in globals.css).
+ */
+export function DashboardShell({ title, subtitle, items, role, extra, notice, calm = false }: { title: string; subtitle?: string; items: DashNavItem[]; role: Role; extra?: ReactNode; notice?: ReactNode; calm?: boolean }) {
   const { t, lang } = useT()
   const site = useStore((s) => s.site)
   // The admin workspace may live on its own host; "back to the site" then has to leave it.
@@ -38,17 +43,20 @@ export function DashboardShell({ title, subtitle, items, role, extra, notice }: 
 
   const sidebar = (
     <nav aria-label={title} className="flex flex-1 flex-col gap-0.5">
-      {items.map((it) => (
-        <NavLink key={it.id} to={it.to} end={it.end} className={({ isActive }) => cx('flex items-center gap-3 rounded-control px-3 py-2.5 text-[13.5px] font-medium transition', isActive ? 'bg-forest text-ivory' : 'text-charcoal/70 hover:bg-sage hover:text-forest')}>
-          <Icon name={it.icon} className="h-4 w-4 shrink-0" />
-          <span className="truncate">{it.label}</span>
-        </NavLink>
+      {items.map((it, i) => (
+        <Fragment key={it.id}>
+          {it.group && it.group !== items[i - 1]?.group && <div className="mt-4 px-3 pb-1 text-[11px] font-semibold uppercase tracking-wider text-charcoal/45">{it.group}</div>}
+          <NavLink to={it.to} end={it.end} className={({ isActive }) => cx('flex items-center gap-3 rounded-control px-3 py-2.5 text-[13.5px] font-medium transition', isActive ? 'bg-forest text-ivory' : 'text-charcoal/70 hover:bg-sage hover:text-forest')}>
+            <Icon name={it.icon} className="h-4 w-4 shrink-0" />
+            <span className="truncate">{it.label}</span>
+          </NavLink>
+        </Fragment>
       ))}
     </nav>
   )
 
   return (
-    <div className="flex min-h-screen bg-ivory">
+    <div className={cx('flex min-h-screen bg-ivory', calm && 'dash-calm')}>
       <a href="#dash-main" className="sr-only focus:not-sr-only focus:fixed focus:left-4 focus:top-4 focus:z-[100] focus:rounded-control focus:bg-forest focus:px-4 focus:py-2 focus:text-ivory">{t('common.skipToContent')}</a>
       <aside className="hidden w-[264px] shrink-0 flex-col border-r border-charcoal/10 bg-paper/70 px-4 py-6 lg:flex">
         <Link
@@ -66,7 +74,7 @@ export function DashboardShell({ title, subtitle, items, role, extra, notice }: 
         {extra && <div className="mt-4">{extra}</div>}
         <div className="mt-6 border-t border-charcoal/10 pt-4">
           <a href={home} className="flex items-center gap-2 px-2 text-xs text-charcoal/55 hover:text-forest"><Icon name="arrowLeft" className="h-3.5 w-3.5" />{t('nav.backToSite')}</a>
-          <p className="mt-3 px-2 text-[11px] leading-relaxed text-charcoal/40">{t('dash.demoNotice')}</p>
+          {!calm && <p className="mt-3 px-2 text-[11px] leading-relaxed text-charcoal/40">{t('dash.demoNotice')}</p>}
         </div>
       </aside>
       <div className="flex min-w-0 flex-1 flex-col">
@@ -76,7 +84,7 @@ export function DashboardShell({ title, subtitle, items, role, extra, notice }: 
             {/* One line on phones: a long cabinet name is cut with «…» instead of doubling the header height */}
             <span className="truncate font-display text-base text-charcoal sm:text-lg">{title}</span>
           </div>
-          <div className="hidden text-sm text-charcoal/55 lg:block">{t('role.viewingAs')} <span className="font-medium text-charcoal">{t(`role.${role}`)}</span></div>
+          {calm ? <div className="hidden lg:block" /> : <div className="hidden text-sm text-charcoal/55 lg:block">{t('role.viewingAs')} <span className="font-medium text-charcoal">{t(`role.${role}`)}</span></div>}
           <div className="flex shrink-0 items-center gap-2">
             <div className="hidden sm:block"><LangSwitcher compact /></div>
             <NotificationBell />

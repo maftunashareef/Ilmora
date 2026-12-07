@@ -183,8 +183,8 @@ export function Card({ children, className, as: Tag = 'div', padded = true }: { 
 
 export function EmptyState({ title, body, action, icon }: { title: ReactNode; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="card flex flex-col items-center justify-center px-6 py-14 text-center border-dashed border-charcoal/20 bg-ivory/30">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs">{icon ?? <span className="font-display text-2xl">·</span>}</div>
+    <div className="card empty-state flex flex-col items-center justify-center px-6 py-14 text-center border-dashed border-charcoal/20 bg-ivory/30">
+      {icon ? <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs">{icon}</div> : <div className="empty-dot mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs"><span className="font-display text-2xl">·</span></div>}
       <h3 className="font-display text-2xl text-charcoal">{title}</h3>
       {body && <p className="mt-2 max-w-md text-sm text-charcoal/65 leading-relaxed">{body}</p>}
       {action && <div className="mt-6">{action}</div>}

@@ -1,7 +1,7 @@
 import { billedSom } from '@ilmora/shared'
 import { Link } from '@/lib/router'
 import { FormatBadge, ScheduleChips } from '../../components/course/CourseCard'
-import { Badge, Card, EmptyState, Eyebrow, Icon, LinkButton, Notice, PageTitle, Stat } from '../../components/ui'
+import { Badge, Card, EmptyState, Eyebrow, LinkButton, Notice, PageTitle, Stat } from '../../components/ui'
 import { useT } from '../../i18n/useT'
 import { checkAccess } from '../../lib/access'
 import { formatDate, formatSom } from '../../lib/format'
@@ -33,7 +33,7 @@ export function StudentOverview() {
   return (
     <div>
       <QuestionnaireBanner />
-      <PageTitle eyebrow={t('dash.studentSpace')} title={<>{t('student.overview.hello')} {student.profile.displayName}</>} subtitle={active && pkg ? `${tr(pkg.name)} · ${groups.length} ${t('common.courses').toLowerCase()} · ${formatSom(total, lang)} ${t('common.perMonth')}` : t('student.overview.noSub')} action={!active && <LinkButton to="/builder">{t('student.overview.buildOne')} <Icon name="arrowRight" className="h-4 w-4" /></LinkButton>} />
+      <PageTitle eyebrow={t('dash.studentSpace')} title={<>{t('student.overview.hello')} {student.profile.displayName}</>} subtitle={active && pkg ? `${tr(pkg.name)} · ${groups.length} ${t('common.courses').toLowerCase()} · ${formatSom(total, lang)} ${t('common.perMonth')}` : t('student.overview.noSub')} />
       {s.site.features.announcements && anns.length > 0 && <div className="mb-6 grid gap-3 md:grid-cols-2">{anns.map((a) => <Notice key={a.id} tone="info"><span className="font-medium">{tr(a.title)}</span> — {tr(a.body)}</Notice>)}</div>}
       {!active ? (
         <EmptyState title={t('student.overview.noSub')} body={t('builder.subtitle')} action={<LinkButton to="/builder">{t('student.overview.buildOne')}</LinkButton>} />
