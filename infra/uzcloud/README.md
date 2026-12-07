@@ -231,6 +231,10 @@ sh /opt/ilmora/infra/uzcloud/compose.sh admin --profile migrate run --rm migrate
 - **Ключ кодов из приложения** (`TOTP_ENCRYPTION_KEY`, нужен с релиза, где министерство и Super Admin входят с кодом):
   на ilmora-admin `openssl rand -hex 32`, строку — в `api.env` как `TOTP_ENCRYPTION_KEY=…`, дальше как в пункте ниже.
   Ключ — только на серверах (и в менеджере паролей), не в чатах и не в GitHub; поставленный ключ не менять.
+- **Ключ меняющегося кода центра** (`CENTER_CODE_KEY`, с релиза, где у центра код на экране меняется каждые 20 с):
+  на ilmora-admin `printf 'CENTER_CODE_KEY=%s\n' "$(openssl rand -hex 32)" >> api.env` — значение на экран не
+  выводится; дальше как в пункте ниже. Без ключа код на экране выключен, наклейки работают как раньше. Потерять или
+  сменить ключ не страшно: коды на экранах обновятся через 20 с; хранить копию не нужно.
 - **Поменять `api.env`** (ключи Payme, Eskiz): правка на ilmora-admin, копия на ilmora-web (`scp -3`, как в
   шаге 7), затем на admin `… compose.sh admin up -d worker`, на web `… compose.sh web up -d api`.
   Адрес для кабинета Payme: `https://ilmoraa.uz/payments/payme` (Click убран 10.11.2026).
