@@ -10,7 +10,7 @@ import { centerKindOf } from '../../services/centerKinds'
 import { uid, useStore } from '../../store/useStore'
 import { CenterAdminsModal } from './CenterAdmins'
 import { PendingCentersPanel } from './PendingCenters'
-import { centerStatusTone, useAdminCenters, type AdminCenterRow } from './adminCenters'
+import { centerStatusTone, useAdminCenters, type AdminCenterRow } from './useAdminCenters'
 import type { Category, Center } from '../../types'
 
 /** Super Admin: approval requests first, then every center with its status actions, editing and administrators; plus the categories. */

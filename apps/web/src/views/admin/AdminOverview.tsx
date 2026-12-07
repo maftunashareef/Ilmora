@@ -6,7 +6,7 @@ import { api } from '../../lib/api'
 import { useT } from '../../i18n/useT'
 import { useStore } from '../../store/useStore'
 import { PendingCentersPanel } from './PendingCenters'
-import { useAdminCenters } from './adminCenters'
+import { useAdminCenters } from './useAdminCenters'
 
 type AdminStats = { students: number; activeSubscriptions: number; teachers: number }
 
