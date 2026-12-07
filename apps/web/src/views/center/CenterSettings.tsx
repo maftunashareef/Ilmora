@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react'
 import { REGISTRY_INSTITUTION_TYPES, type CenterKind } from '@ilmora/shared'
 import { QrCode } from '../../components/QrCode'
-import { Button, Card, Eyebrow, Field, Icon, Input, LField, Notice, PageTitle, Select } from '../../components/ui'
+import { Button, Card, Eyebrow, Field, Icon, Input, LField, LinkButton, Notice, PageTitle, Select } from '../../components/ui'
 import { PasswordCard } from '../../components/PasswordChange'
 import { useT } from '../../i18n/useT'
 import { api, isApiError } from '../../lib/api'
@@ -111,6 +111,7 @@ export function CenterSettings() {
           {qr ? <QrCode value={qr.url} size={260} label={t('center.qrTitle')} /> : <div className="h-[260px] w-[260px] animate-pulse rounded-card bg-sage/60" />}
           {qr && <a href={qr.url} target="_blank" rel="noopener noreferrer" className="break-all text-[11px] text-forest underline">{qr.url}</a>}
           <p className="text-xs leading-relaxed text-charcoal/60">{t('center.qrHint')}</p>
+          {!scope.admin && <div className="rounded-control border border-charcoal/10 p-3"><LinkButton size="sm" to="/center-screen"><Icon name="external" className="h-3.5 w-3.5" />{t('screen.open')}</LinkButton><p className="mt-2 text-[11px] leading-relaxed text-charcoal/55">{t('screen.openHint')}</p></div>}
           {qr?.rotatedAt && <p className="text-[11px] text-charcoal/45">{t('common.updated')}: {formatDate(qr.rotatedAt, lang)}</p>}
           <div className="flex flex-wrap justify-center gap-2">
             <Button variant="secondary" size="sm" onClick={() => window.print()}><Icon name="external" className="h-3.5 w-3.5" />{t('center.print')}</Button>
