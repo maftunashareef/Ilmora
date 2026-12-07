@@ -68,6 +68,12 @@ export const EnvSchema = z.object({
    * Changing it only changes the ids on cards already open. Unset: derived from JWT_ACCESS_SECRET (a warning in production).
    */
   CARD_ID_SECRET: z.string().min(32).optional(),
+  /**
+   * The key of the centers' live check-in codes (src/modules/attendance/center-code.ts): each center's key is derived from
+   * it, nothing secret is stored in the database. Unset: live codes are off, the standing poster code works as before
+   * (a warning in production). Changing it voids the codes on every screen for one step (they refresh in 20 s).
+   */
+  CENTER_CODE_KEY: z.string().min(32).optional(),
 
   OTP_TTL_SECONDS: z.coerce.number().int().positive().default(300),
   OTP_LENGTH: z.coerce.number().int().min(4).max(8).default(6),
@@ -196,6 +202,7 @@ export function validateEnv(raw: Record<string, unknown>): Env {
       if (!env.TOTP_ALLOW_MISSING_IN_PRODUCTION) throw new Error('TOTP_ENCRYPTION_KEY must be set in production (openssl rand -base64 32): without it the Super Admins and the finance admins sign in with the password alone. A deliberate exception sets TOTP_ALLOW_MISSING_IN_PRODUCTION=true')
       console.warn('TOTP_ENCRYPTION_KEY is not set: the ministry cannot sign in, the Super Admins sign in without the authenticator code')
     }
+    if (!env.CENTER_CODE_KEY) console.warn('CENTER_CODE_KEY is not set: the centers\' live check-in codes are off, only the standing poster codes work (openssl rand -base64 32)')
     if (!env.CARD_ID_SECRET) console.warn('CARD_ID_SECRET is not set: graduate card ids are keyed with a key derived from JWT_ACCESS_SECRET (openssl rand -base64 32)')
     // Credentials and signatures still gate every callback; the allowlist is the second lock, so its absence is logged, not fatal.
     if (paymeConfigured(env) && env.PAYME_ALLOWED_IPS.length === 0) console.warn('PAYME_ALLOWED_IPS is empty: Payme callbacks are accepted from any address (credentials are still checked)')

@@ -13,6 +13,7 @@ import { NotificationsService } from '../notifications/notifications.service'
 import { TenantsService } from '../tenants/tenants.service'
 import { SessionsService } from '../sessions/sessions.service'
 import { AttendanceEvents } from './attendance.events'
+import { LIVE_STEP_SECONDS, liveCode, liveTiming, parseLiveCode, verifyLiveCode } from './center-code'
 
 export type CheckInOutcome =
   | { ok: true; alreadyRecorded: boolean; record: RecordDto; session: ReturnType<typeof SessionsService.toDto> }
@@ -30,7 +31,7 @@ const toRecord = (r: { id: string; sessionId: string; studentId: string; status:
   id: r.id, sessionId: r.sessionId, studentId: r.studentId, status: r.status.toLowerCase(), method: r.method.toLowerCase(), checkedInAt: r.checkedInAt.toISOString(), reason: r.reason ?? undefined, correctedAt: r.correctedAt?.toISOString(),
 })
 
-const CENTER_SELECT = { id: true, name: true, status: true, address: true, lat: true, lng: true, geoRadiusM: true, checkInBeforeMin: true, absenceAfterMin: true } as const
+const CENTER_SELECT = { id: true, name: true, status: true, address: true, lat: true, lng: true, geoRadiusM: true, checkInBeforeMin: true, absenceAfterMin: true, checkInKeyVersion: true, checkInStaticAllowed: true } as const
 const SESSION_INCLUDE = { course: { select: { id: true, title: true, teacherId: true, centerId: true } }, group: { select: { id: true, name: true, timezone: true, days: true, room: true, capacity: true } } } as const
 /** A lesson row with its course and group, as every check-in path loads it. */
 type SessionRow = { id: string; tenantId: string; groupId: string; courseId: string; date: Date; startsAt: Date; endsAt: Date; status: string; attendanceOpen: boolean; attendanceOpenedAt: Date | null; attendanceClosedAt: Date | null; tokenVersion: number; isExtra?: boolean; note?: string | null; rescheduledFromId?: string | null; course: { id: string; title: unknown; teacherId: string; centerId: string }; group: { id: string; name: string; timezone: string } }
@@ -142,6 +143,17 @@ export class AttendanceService {
   /** Link inside the center's standing QR code. */
   async centerQrUrl(code: string): Promise<string> {
     return `${(await this.webOrigin()).replace(/\/$/, '')}/attend/c/${encodeURIComponent(code)}`
+  }
+
+  /**
+   * The live code for the center's screen (center-code.ts): the code, its link, when it stops being accepted and when to
+   * fetch the next one. Off without CENTER_CODE_KEY (409): the screen then says so and the poster code works as before.
+   */
+  async centerLiveQr(center: { id: string; checkInKeyVersion: number }, now = new Date()) {
+    if (!this.env.CENTER_CODE_KEY) throw new AppError('center_live_code_off', 'The live check-in code is not switched on on the server yet', HttpStatus.CONFLICT)
+    const code = liveCode(this.env.CENTER_CODE_KEY, center, now)
+    const { expiresAt, refreshInSec } = liveTiming(now)
+    return { code, url: await this.centerQrUrl(code), stepSec: LIVE_STEP_SECONDS, expiresAt: expiresAt.toISOString(), refreshInSec }
   }
 
   async sessionDetail(sessionId: string, actor: RequestActor) {
@@ -262,8 +274,20 @@ export class AttendanceService {
 
   // ───────── student side: the center's standing QR code ─────────
 
-  private centerByCode(code: string) {
-    return code ? this.prisma.client.center.findFirst({ where: { checkInCode: code }, select: CENTER_SELECT }) : Promise.resolve(null)
+  /**
+   * The center behind a scanned code: the live code from the center's screen (signed, current or previous step, the
+   * center's current key) or the standing poster code while the center still accepts it. Anything else — null.
+   */
+  private async centerByCode(code: string, now = new Date()) {
+    if (!code) return null
+    const live = parseLiveCode(code)
+    if (live) {
+      if (!this.env.CENTER_CODE_KEY) return null
+      const center = await this.prisma.client.center.findFirst({ where: { id: live.centerId }, select: CENTER_SELECT })
+      return center && verifyLiveCode(this.env.CENTER_CODE_KEY, center, live, now) ? center : null
+    }
+    const center = await this.prisma.client.center.findFirst({ where: { checkInCode: code }, select: CENTER_SELECT })
+    return center?.checkInStaticAllowed ? center : null
   }
 
   /** Public look-up of a scanned center code: enough to show the student which center it is, nothing personal. */
@@ -278,7 +302,7 @@ export class AttendanceService {
 
   /** The signed-in student's lessons at this center today, each with its check-in window and any record. */
   async centerOptions(code: string, studentId: string, now = new Date()) {
-    const center = await this.centerByCode(code)
+    const center = await this.centerByCode(code, now)
     if (!center) throw AppError.notFound('Center')
     if (center.status === 'BLOCKED' || center.status === 'REJECTED') throw AppError.forbidden('This center is blocked', { code: 'center_blocked' })
     const [access, enrollments] = await Promise.all([this.subscriptions.accessFor(studentId), this.prisma.client.enrollment.findMany({ where: { studentId, status: 'ACTIVE', course: { centerId: center.id } }, select: { groupId: true } })])
@@ -305,7 +329,7 @@ export class AttendanceService {
    * existing record (idempotent) → subscription not blocked → lesson not cancelled → time window → location.
    */
   async centerCheckIn(code: string, studentId: string, input: { sessionId: string } & GeoInput, meta: { ip?: string; userAgent?: string }, now = new Date()): Promise<CenterCheckInOutcome> {
-    const center = await this.centerByCode(code)
+    const center = await this.centerByCode(code, now)
     if (!center) return { ok: false, reason: 'invalid-code' }
     if (center.status === 'BLOCKED' || center.status === 'REJECTED') return { ok: false, reason: 'center-blocked' }
     const session = await this.prisma.client.lessonSession.findFirst({ where: { id: input.sessionId }, include: SESSION_INCLUDE })
