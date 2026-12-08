@@ -60,7 +60,7 @@ function HomeworkDetail({ id, onClose }: { id: string; onClose: () => void }) {
     try {
       await studentHomeworkApi.submit(id, { text: text.trim() || null, link: link.trim() || null })
       setText(''); setLink(''); notify(t('common.saved')); await load()
-    } catch (e) { notify(isApiError(e) && e.code === 'homework_closed' ? t('hw.err.closed') : isApiError(e) && e.code === 'homework_mode' ? t('hw.err.mode') : apiErrorText(e, lang), 'warn') } finally { setBusy(false) }
+    } catch (e) { notify(isApiError(e) && e.code === 'homework_closed' ? t('hw.err.closed') : isApiError(e) && e.code === 'homework_mode' ? t('hw.err.mode') : isApiError(e) && e.code === 'homework_submissions_limit' ? t('hw.err.submissionsLimit') : apiErrorText(e, lang), 'warn') } finally { setBusy(false) }
   }
   return (
     <Modal open onClose={onClose} wide title={data?.homework.title ?? t('hw.title')}>

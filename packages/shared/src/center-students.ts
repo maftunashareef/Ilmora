@@ -147,6 +147,11 @@ export const HOMEWORK_DESCRIPTION_MAX = 5000
 export const HOMEWORK_LINKS_MAX = 10
 export const HOMEWORK_TEXT_MAX = 10_000
 export const HOMEWORK_COMMENT_MAX = 2000
+/**
+ * Hand-ins one student keeps per homework (проверка 20.11, №6): a student re-submits a few times, not dozens. The next
+ * one is refused (homework_submissions_limit); the teacher's and the student's detail show at most this many, newest first.
+ */
+export const HOMEWORK_SUBMISSIONS_MAX = 20
 /** How a student may hand the work in. ZIP comes with the second stage (8.4) and is not accepted yet. */
 export const HOMEWORK_SUBMIT_MODES = ['TEXT', 'LINK'] as const
 export type HomeworkSubmitMode = (typeof HOMEWORK_SUBMIT_MODES)[number]

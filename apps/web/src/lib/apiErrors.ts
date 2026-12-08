@@ -234,6 +234,7 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   homework_not_in_group: 'hw.err.notInGroup',
   homework_nothing_to_grade: 'hw.err.nothingToGrade',
   homework_closed: 'hw.err.closed',
+  homework_submissions_limit: 'hw.err.submissionsLimit',
   homework_mode: 'hw.err.mode',
   homework_empty: 'hw.needOne',
 }

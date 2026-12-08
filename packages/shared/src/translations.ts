@@ -2880,6 +2880,7 @@ export const dict = {
   'hw.deleteConfirm': d('Vazifani öçirasizmi?', 'Удалить задание?', 'Delete this homework?'),
   'hw.err.hasSubmissions': d('Topşirişlar bor: vazifani öçirib bölmaydi.', 'Есть сдачи: задание нельзя удалить.', 'There are hand-ins: the homework cannot be deleted.'),
   'hw.err.closed': d('Topşiriş muddati tugagan.', 'Срок сдачи прошёл.', 'The deadline has passed.'),
+  'hw.err.submissionsLimit': d('Bu vazifaga 20 martadan köp topşirib bölmaydi.', 'Это задание можно сдать не больше 20 раз.', 'This homework can be handed in at most 20 times.'),
   'hw.err.mode': d('Bu vazifa bunday topşirişni qabul qilmaydi.', 'Это задание так не сдаётся.', 'This homework is not handed in this way.'),
   'hw.err.notInGroup': d('Talaba bu guruhda emas.', 'Ученик не в этой группе.', 'The student is not in this group.'),
   'hw.err.nothingToGrade': d('Talaba hali topşirmagan: baholaş uçun narsa yöq.', 'Ученик ещё не сдал: оценивать нечего.', 'The student has not handed it in yet: there is nothing to grade.'),

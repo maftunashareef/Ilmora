@@ -27,9 +27,8 @@ import { DB_AVAILABLE, TestContext } from './helpers'
  * himself (CenterStudentsService.leave) — then he is back on the list without asking.
  */
 const KNOWN_GAP = new Set([
-  'n6-cap', // №6: every hand-in is a new row, no cap per homework (homework.service submit)
-  'n6-detail', // №6: the teacher's detail returns every hand-in of every student
-  'n6-my-detail', // №6: the student's detail returns every own hand-in
+  // №6 — closed 07.12 (Шерзод): at most HOMEWORK_SUBMISSIONS_MAX (20) hand-ins per student and homework, the next one a
+  // clean 409 under a lock; both details show at most 20, newest first.
   'n7', // №7: grade() takes the latest hand-in at the moment of grading, not the one the teacher read
   'n7-schema', // №7: GradeInput (strict) cannot name the hand-in being graded
   // №10 — closed 23.11 (Шерзод): a real month only, a clear 409 for the mark and acceptance races, no marks after LEFT, no past deadline on edit.
