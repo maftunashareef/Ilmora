@@ -26,7 +26,7 @@ import { DB_AVAILABLE, TestContext } from './helpers'
  * Note only, not tested (product decision): the center may PATCH a record LEFT → STUDYING even when the student left by
  * himself (CenterStudentsService.leave) — then he is back on the list without asking.
  */
-const KNOWN_GAP = new Set([
+const KNOWN_GAP = new Set<string>([
   // №6 — closed 07.12 (Шерзод): at most HOMEWORK_SUBMISSIONS_MAX (20) hand-ins per student and homework, the next one a
   // clean 409 under a lock; both details show at most 20, newest first.
   // №7 — closed 23.11 (Шерзод): the grade names the hand-in (submissionId), the service grades that one.
