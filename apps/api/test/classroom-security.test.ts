@@ -26,11 +26,10 @@ import { DB_AVAILABLE, TestContext } from './helpers'
  * Note only, not tested (product decision): the center may PATCH a record LEFT → STUDYING even when the student left by
  * himself (CenterStudentsService.leave) — then he is back on the list without asking.
  */
-const KNOWN_GAP = new Set([
+const KNOWN_GAP = new Set<string>([
   // №6 — closed 07.12 (Шерзод): at most HOMEWORK_SUBMISSIONS_MAX (20) hand-ins per student and homework, the next one a
   // clean 409 under a lock; both details show at most 20, newest first.
-  'n7', // №7: grade() takes the latest hand-in at the moment of grading, not the one the teacher read
-  'n7-schema', // №7: GradeInput (strict) cannot name the hand-in being graded
+  // №7 — closed 23.11 (Шерзод): the grade names the hand-in (submissionId), the service grades that one.
   // №10 — closed 23.11 (Шерзод): a real month only, a clear 409 for the mark and acceptance races, no marks after LEFT, no past deadline on edit.
 ])
 /** Keys whose test needs no database (the others are checked in CI only). */
