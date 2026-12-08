@@ -41,7 +41,8 @@ describe('Audit log: filters', () => {
       auditEvent: { findMany: async ({ where }: { where: unknown }) => (wheres.push(where), []), count: async () => 0 },
       $queryRawUnsafe: async (sql: string, ...params: unknown[]) => (raws.push({ sql, params }), sql.startsWith('SELECT count') ? [{ n: 0 }] : []),
     }
-    const service = new ManageService({ client } as unknown as PrismaService, {} as unknown as AuditService, {} as unknown as SessionsService, {} as unknown as SiteService, notificationsStub, {} as unknown as Env)
+    // The read itself is written (№9, audit-read-rule.test.ts) — here only the query is looked at
+    const service = new ManageService({ client } as unknown as PrismaService, { record: async () => undefined } as unknown as AuditService, {} as unknown as SessionsService, {} as unknown as SiteService, notificationsStub, {} as unknown as Env)
     return { service, wheres, raws }
   }
 
@@ -272,7 +273,8 @@ describe.skipIf(!DB_AVAILABLE)('Audit log: written with the action, append-only,
       const paymentOfA = await put('payment.refund', 'Payment', 'p2', { companyId: a }, ago(3), s.softCo.actor.id)
       const ids = async (actor: RequestActor, q: Parameters<ManageService['audits']>[2]) => (await manage.audits(s.tenantId, actor, q)).items.map((e) => e.id)
 
-      expect((await manage.audits(s.tenantId, superAdmin, {})).total).toBe(before + 6)
+      // +1: the first read is itself written to the log (audit.read, проверка 19.11, №9)
+      expect((await manage.audits(s.tenantId, superAdmin, {})).total).toBe(before + 6 + 1)
       expect(await ids(superAdmin, { action: 'student.card.view' })).toEqual([viewB.id, viewA.id])
       // «Which companies saw this student's card, and when».
       const saw = await manage.audits(s.tenantId, superAdmin, { entityType: 'User', entityId: student.id })

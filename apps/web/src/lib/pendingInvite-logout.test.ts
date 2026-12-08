@@ -32,7 +32,7 @@ import { pendingInvite } from './pendingInvite'
  * in sessionStorage): when the rule holds, the check fails with «remove 'n5-…' from KNOWN_GAP»; any other outcome fails
  * as «re-evaluate».
  */
-const KNOWN_GAP = new Set(['n5-logout', 'n5-forced'])
+const KNOWN_GAP = new Set<string>()
 const checked = new Set<string>()
 function rule(key: string, holds: boolean, what: string, todayObserved: boolean) {
   checked.add(key)

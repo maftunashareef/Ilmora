@@ -3,7 +3,7 @@ import { cx } from '../../components/ui/helpers'
 import { useT } from '../../i18n/useT'
 import { emptyL } from '../../i18n/useT'
 import { uid, useStore } from '../../store/useStore'
-import type { BodyFont, DisplayFont, Theme } from '../../types'
+import type { Theme } from '../../types'
 
 const COLOR_KEYS = ['ivory', 'forest', 'charcoal', 'champagne', 'sage', 'white'] as const
 
@@ -39,8 +39,8 @@ export function AdminTheme() {
         <Card>
           <Eyebrow className="mb-4">{t('admin.theme.fonts')}</Eyebrow>
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('admin.theme.display')}><Select value={theme.fonts.display} onChange={(e) => setTheme({ fonts: { ...theme.fonts, display: e.target.value as DisplayFont } })}><option>Prata</option><option>Cormorant Garamond</option><option>Playfair Display</option></Select></Field>
-            <Field label={t('admin.theme.bodyFont')}><Select value={theme.fonts.body} onChange={(e) => setTheme({ fonts: { ...theme.fonts, body: e.target.value as BodyFont } })}><option>Inter</option><option>Manrope</option></Select></Field>
+            <div><div className="mb-1.5 text-xs font-medium text-charcoal/70">{t('admin.theme.display')}</div><div className="font-display text-lg text-charcoal">Prata</div></div>
+            <div><div className="mb-1.5 text-xs font-medium text-charcoal/70">{t('admin.theme.bodyFont')}</div><div className="text-lg text-charcoal">Manrope</div></div>
           </div>
           <div className="mt-4">
             <div className="mb-1.5 text-xs font-medium text-charcoal/70">{t('admin.theme.radius')}</div>

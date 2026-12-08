@@ -10,6 +10,7 @@ import { getTeacherAvatarUrl } from '../../components/teacher/teacherImage'
 import { useT } from '../../i18n/useT'
 import { checkAccess } from '../../lib/access'
 import { formatBytes, formatDuration } from '../../lib/format'
+import { ownFileHref, safeHref } from '../../lib/safeHref'
 import { storableUrl } from '../../services/uploads'
 import { useViewer } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
@@ -53,7 +54,7 @@ function embedFor(url: string): { kind: 'iframe' | 'video' | 'none'; src: string
       return { kind: 'iframe', src: `https://www.youtube-nocookie.com/embed/${id}` }
     }
     if (/vimeo\.com/.test(u.hostname)) return { kind: 'iframe', src: `https://player.vimeo.com/video/${u.pathname.split('/').filter(Boolean).pop()}` }
-    if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname)) return { kind: 'video', src: url }
+    if (/\.(mp4|webm|ogg)(\?|$)/i.test(u.pathname) && safeHref(url)) return { kind: 'video', src: url }
   } catch { /* not a URL */ }
   return { kind: 'none', src: url }
 }
@@ -219,8 +220,9 @@ export function ResourcePage() {
   const access = checkAccess(r, viewer)
   if (!access.allowed) return <AccessDenied result={access} backTo={teacher ? { to: `/teachers/${teacher.id}?tab=resources`, label: t('courses.seeChannel') } : undefined} />
   // An uploaded file lives at `url` (its storage address); a `blob:` preview from an older save only ever worked in the uploader's browser.
-  const fileUrl = r.file ? storableUrl(r.url) ?? storableUrl(r.file.previewUrl) ?? undefined : undefined
-  const linkUrl = r.file ? undefined : r.url
+  // Downloaded only from our own storage or site; a link — only https to a named host (security review 19.11, №3).
+  const fileUrl = r.file ? ownFileHref(storableUrl(r.url) ?? storableUrl(r.file.previewUrl)) ?? undefined : undefined
+  const linkUrl = r.file ? undefined : safeHref(r.url) ?? undefined
   const downloadable = fileUrl && (viewer.role !== 'student' || canDownload)
   return (
     <div className="container-x py-10 lg:py-14">

@@ -1,6 +1,7 @@
 import { useEffect, useId, useRef, useState, type ButtonHTMLAttributes, type InputHTMLAttributes, type ReactNode, type SelectHTMLAttributes, type TextareaHTMLAttributes } from 'react'
 import { Link } from '@/lib/router'
 import { useT } from '../../i18n/useT'
+import { safeHref } from '../../lib/safeHref'
 import type { L } from '../../types'
 import { LANGS } from '../../i18n/translations'
 import { cx } from './helpers'
@@ -34,9 +35,20 @@ export function Button({ variant = 'primary', size = 'md', className, children, 
   )
 }
 
+/** A link someone saved (a homework link, a submission): an <a> only for a site path or https to a named host (security
+ * review 19.11, №3); anything else is shown as plain text, never as something to click. */
+export function SafeLink({ href, className, children }: { href: string | null | undefined; className?: string; children: ReactNode }) {
+  const safe = safeHref(href)
+  return safe ? <a href={safe} target="_blank" rel="noopener noreferrer" className={className}>{children}</a> : <span className={className}>{children}</span>
+}
+
 export function LinkButton({ to, variant = 'primary', size = 'md', className, children, external }: { to: string; variant?: Variant; size?: Size; className?: string; children: ReactNode; external?: boolean }) {
   const cls = cx('arrow-nudge inline-flex items-center justify-center rounded-control font-medium tracking-tight transition duration-200', variantCls[variant], sizeCls[size], className)
-  if (external) return <a href={to} target="_blank" rel="noopener noreferrer" className={cls}>{children}</a>
+  if (external) {
+    // A saved link from a teacher or a center: only a site path or https to a named host (security review 19.11, №3).
+    const href = safeHref(to)
+    return href ? <a href={href} target="_blank" rel="noopener noreferrer" className={cls}>{children}</a> : <span aria-disabled="true" className={cx(cls, 'pointer-events-none opacity-50')}>{children}</span>
+  }
   return <Link to={to} className={cls}>{children}</Link>
 }
 
@@ -183,8 +195,8 @@ export function Card({ children, className, as: Tag = 'div', padded = true }: { 
 
 export function EmptyState({ title, body, action, icon }: { title: ReactNode; body?: ReactNode; action?: ReactNode; icon?: ReactNode }) {
   return (
-    <div className="card flex flex-col items-center justify-center px-6 py-14 text-center border-dashed border-charcoal/20 bg-ivory/30">
-      <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs">{icon ?? <span className="font-display text-2xl">·</span>}</div>
+    <div className="card empty-state flex flex-col items-center justify-center px-6 py-14 text-center border-dashed border-charcoal/20 bg-ivory/30">
+      {icon ? <div className="mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs">{icon}</div> : <div className="empty-dot mb-4 flex h-14 w-14 items-center justify-center rounded-2xl bg-sage/60 text-forest shadow-xs"><span className="font-display text-2xl">·</span></div>}
       <h3 className="font-display text-2xl text-charcoal">{title}</h3>
       {body && <p className="mt-2 max-w-md text-sm text-charcoal/65 leading-relaxed">{body}</p>}
       {action && <div className="mt-6">{action}</div>}

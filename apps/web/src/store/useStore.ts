@@ -8,6 +8,7 @@ import { api, ApiError, isApiError, REFRESH_LIMITED, refreshRetryAfterSeconds, r
 import { apiErrorText } from '../lib/apiErrors'
 import { fetchStorageStatus, storableUrl } from '../services/uploads'
 import { DEMO_LOGIN_ENABLED } from '../lib/demoMode'
+import { pendingInvite } from '../lib/pendingInvite'
 import { enrolledCount, publishSeatCounts } from '../lib/enrollment'
 import type {
   AttendanceRecord, Category, Center, Course, DemoState, Lang, LessonSession, Package, Permissions, Playlist, Preset, Publishable, Resource, Role, Section, SectionType, SiteConfig, Student,
@@ -493,6 +494,8 @@ export function createIlmoraStore(initial: InitialData): StoreApi<StoreState> {
       }, 500)
     }
     const applyAuth = (user: AuthUser | null) => {
+      // A center's invitation kept in this tab belongs to the account that opened it (№5): another account drops it.
+      pendingInvite.signedIn(user?.id ?? null)
       const role = roleOf(user)
       const currentDraft = readDraft() ?? { packageId: null, groupIds: [], meyosGrant: false }
       set((s) => ({

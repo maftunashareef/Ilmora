@@ -1168,6 +1168,13 @@ export class ManageService {
    */
   async audits(tenantId: string, actor: RequestActor, q: { entityType?: string; entityId?: string; action?: string; actorId?: string; companyId?: string; from?: Date; to?: Date; page?: number; pageSize?: number }) {
     const page = Math.max(1, q.page ?? 1), pageSize = Math.min(200, Math.max(10, q.pageSize ?? 50))
+    // Проверка 19.11, №9: every read of the log is itself written — who read and with which filters (only the query's
+    // keys, dates as ISO text), never the rows returned. Written before the read, so an attempt the finance scope answers
+    // empty is in the log too; a request refused earlier (403 by role, 400 by a filter) never gets here.
+    const filters = Object.fromEntries(
+      Object.entries({ ...q, page, pageSize }).filter(([, v]) => v !== undefined && v !== '').map(([k, v]) => [k, v instanceof Date ? v.toISOString() : v]),
+    )
+    await this.audit.record({ tenantId, action: 'audit.read', entityType: 'AuditEvent', entityId: 'log', after: { filters } })
     const financeOnly = !actor.roles.includes('PLATFORM_ADMIN')
     if (financeOnly && q.entityType && !FINANCE_AUDIT_ENTITIES.includes(q.entityType)) return { page, pageSize, total: 0, items: [] }
     const entityType = q.entityType ? q.entityType : financeOnly ? { in: FINANCE_AUDIT_ENTITIES } : undefined

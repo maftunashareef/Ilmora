@@ -18,7 +18,8 @@ describe('Audit log access', () => {
     }
     const service = new ManageService(
       { client: { auditEvent } } as unknown as PrismaService,
-      {} as unknown as AuditService, {} as unknown as SessionsService, {} as unknown as SiteService, notificationsStub, {} as unknown as Env,
+      // The read itself is written (№9, audit-read-rule.test.ts) — here only the where is looked at
+      { record: async () => undefined } as unknown as AuditService, {} as unknown as SessionsService, {} as unknown as SiteService, notificationsStub, {} as unknown as Env,
     )
     return { service, wheres }
   }

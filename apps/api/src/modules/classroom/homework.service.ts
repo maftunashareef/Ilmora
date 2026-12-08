@@ -1,5 +1,5 @@
 import { Injectable } from '@nestjs/common'
-import { canSubmitHomework, homeworkDeadline, homeworkState, isSafeExternalUrl, type HomeworkSubmitMode } from '@ilmora/shared'
+import { canSubmitHomework, HOMEWORK_SUBMISSIONS_MAX, homeworkDeadline, homeworkState, isSafeExternalUrl, type HomeworkSubmitMode } from '@ilmora/shared'
 import { AppError } from '../../common/errors'
 import { PrismaService } from '../../infra/prisma/prisma.service'
 import type { RequestActor } from '../../infra/tenancy/tenant-context'
@@ -156,7 +156,8 @@ export class HomeworkService {
       homework: toHomework(hw),
       group: { id: group.id, name: group.name, courseTitle: group.course.title },
       students: roster.map((st) => {
-        const mine = subs.filter((s) => s.studentId === st.id)
+        // At most HOMEWORK_SUBMISSIONS_MAX per student (№6): the newest; older ones from before the cap are not shown
+        const mine = subs.filter((s) => s.studentId === st.id).slice(0, HOMEWORK_SUBMISSIONS_MAX)
         const ext = extensions.find((e) => e.studentId === st.id)
         return {
           id: st.id, name: st.name, via: st.via,
@@ -243,7 +244,7 @@ export class HomeworkService {
   async myDetail(actor: RequestActor, id: string) {
     const hw = await this.mine(actor, id)
     const [subs, ext] = await Promise.all([
-      this.db.homeworkSubmission.findMany({ where: { homeworkId: hw.id, studentId: actor.id }, orderBy: { submittedAt: 'desc' } }),
+      this.db.homeworkSubmission.findMany({ where: { homeworkId: hw.id, studentId: actor.id }, orderBy: { submittedAt: 'desc' }, take: HOMEWORK_SUBMISSIONS_MAX }),
       this.db.homeworkExtension.findUnique({ where: { homeworkId_studentId: { homeworkId: hw.id, studentId: actor.id } } }),
     ])
     return {
@@ -253,7 +254,11 @@ export class HomeworkService {
     }
   }
 
-  /** Hands the work in (again): before the student's deadline, in a way the homework accepts; every hand-in is kept. */
+  /**
+   * Hands the work in (again): before the student's deadline, in a way the homework accepts. Every hand-in is kept, up to
+   * HOMEWORK_SUBMISSIONS_MAX per student (№6) — the next one is a clean 409. The count is taken under a lock on this
+   * student's homework, so two hand-ins at once cannot both pass the last free place.
+   */
   async submit(actor: RequestActor, id: string, input: SubmissionInput) {
     const hw = await this.mine(actor, id)
     if (hw.group.course.center.status === 'BLOCKED' || hw.group.course.center.status === 'REJECTED') throw AppError.forbidden('This center is blocked', { code: 'center_blocked' })
@@ -265,6 +270,10 @@ export class HomeworkService {
     if ((text && !hw.submitModes.includes('TEXT')) || (link && !hw.submitModes.includes('LINK'))) throw AppError.invalid('homework_mode', 'This homework is not handed in this way')
     if (link) cleanLinks([link])
     const sub = await this.prisma.tx(async (tx) => {
+      await tx.$executeRawUnsafe(`SELECT pg_advisory_xact_lock(hashtext($1))`, `homework-submit:${hw.id}:${actor.id}`)
+      if ((await tx.homeworkSubmission.count({ where: { homeworkId: hw.id, studentId: actor.id } })) >= HOMEWORK_SUBMISSIONS_MAX) {
+        throw AppError.conflict('homework_submissions_limit', `At most ${HOMEWORK_SUBMISSIONS_MAX} hand-ins per homework`)
+      }
       const row = await tx.homeworkSubmission.create({ data: { tenantId: hw.tenantId, homeworkId: hw.id, studentId: actor.id, text, link } })
       await this.audit.record({ tx, action: 'homework.submit', entityType: 'HomeworkSubmission', entityId: row.id, after: { homeworkId: hw.id, text: !!text, link: !!link } })
       return row
