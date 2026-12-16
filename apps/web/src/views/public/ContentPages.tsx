@@ -11,7 +11,7 @@ import { useT } from '../../i18n/useT'
 import { checkAccess } from '../../lib/access'
 import { formatBytes, formatDuration } from '../../lib/format'
 import { ownFileHref, safeHref } from '../../lib/safeHref'
-import { storableUrl } from '../../services/uploads'
+import { isBlobUrl, storableUrl } from '../../services/uploads'
 import { useViewer } from '../../store/selectors'
 import { useStore } from '../../store/useStore'
 import type { Video } from '../../types'
@@ -62,8 +62,11 @@ function embedFor(url: string): { kind: 'iframe' | 'video' | 'none'; src: string
 function Player({ v }: { v: Video }) {
   const { t, tr } = useT()
   if (v.source.kind === 'upload') {
-    return v.source.file.previewUrl ? (
-      <video src={v.source.file.previewUrl} controls className="aspect-video w-full rounded-card bg-charcoal" />
+    // The uploaded file plays from our storage or site (16.12 №1), or from the uploader's own local preview (blob:).
+    const preview = v.source.file.previewUrl
+    const src = isBlobUrl(preview) ? preview : safeHref(preview)
+    return src ? (
+      <video src={src} controls className="aspect-video w-full rounded-card bg-charcoal" />
     ) : (
       <div className="relative aspect-video w-full overflow-hidden rounded-card">
         <ArtCover seed={v.coverSeed} className="absolute inset-0" />
