@@ -25,6 +25,7 @@ export function StudentLayout() {
     { id: 'videos', to: '/student/videos', label: t('student.videos'), icon: 'video', group: study },
     { id: 'resources', to: '/student/resources', label: t('student.resources'), icon: 'file', group: study },
     { id: 'centers', to: '/student/centers', label: t('mycenters.title'), icon: 'building', group: study },
+    { id: 'admission', to: '/student/admission', label: t('student.admission'), icon: 'cap', group: study },
     { id: 'questionnaire', to: '/student/questionnaire', label: t('q.title'), icon: 'edit', group: career },
     { id: 'vacancies', to: '/student/vacancies', label: t('st.v.title'), icon: 'briefcase', group: career },
     { id: 'requests', to: '/student/requests', label: t('st.r.title'), icon: 'chat', group: career },
