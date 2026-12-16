@@ -5,7 +5,7 @@ import { Public } from '../../../common/decorators'
 import { ENV, type Env } from '../../../config/env'
 import { PrismaService } from '../../../infra/prisma/prisma.service'
 import { TenantContext } from '../../../infra/tenancy/tenant-context'
-import { CallbackLogBudget } from '../callback-log-budget'
+import { CallbackLogBudget, FailedAuthLimiter } from '../callback-log-budget'
 import { PAYME, PaymeError, PaymeService } from './payme.service'
 
 /**
@@ -29,6 +29,8 @@ export function paymeBodyErrorHandler(err: unknown, _req: Request, res: Response
 export class PaymeController {
   private readonly logger = new Logger(PaymeController.name)
   private readonly budget = new CallbackLogBudget()
+  /** Wrong Payme passwords per address (16.12 №3); the route skips the general throttler, so this is its limit. */
+  private readonly authFailures = new FailedAuthLimiter()
 
   constructor(private readonly payme: PaymeService, private readonly prisma: PrismaService, @Inject(ENV) private readonly env: Env) {}
 
@@ -48,7 +50,17 @@ export class PaymeController {
       if (this.env.PAYME_ALLOWED_IPS.length && !this.env.PAYME_ALLOWED_IPS.includes(req.ip ?? '')) {
         throw new PaymeError(PAYME.UNAUTHORIZED, { ru: 'Недостаточно привилегий', uz: 'Huquq yetarli emas', en: 'Insufficient privileges' })
       }
-      const { sandbox } = this.payme.authenticate(authorization)
+      // Addresses on Payme's own list are never limited: Payme's acceptance tests send wrong passwords on purpose, and a
+      // block there would also stop its real callbacks. Everyone else (any address while the list is empty) is.
+      const limited = !this.env.PAYME_ALLOWED_IPS.includes(req.ip ?? '')
+      if (limited && this.authFailures.blocked(req.ip)) throw new PaymeError(PAYME.UNAUTHORIZED, { ru: 'Недостаточно привилегий', uz: 'Huquq yetarli emas', en: 'Insufficient privileges' })
+      let sandbox: boolean
+      try {
+        ({ sandbox } = this.payme.authenticate(authorization))
+      } catch (err) {
+        if (limited) this.authFailures.fail(req.ip)
+        throw err
+      }
       proven = true
       if (typeof body.method !== 'string' || (body.params !== undefined && (typeof body.params !== 'object' || body.params === null))) {
         throw new PaymeError(PAYME.INVALID_REQUEST, { ru: 'Неверный запрос', uz: 'Noto‘g‘ri so‘rov', en: 'Invalid request' })

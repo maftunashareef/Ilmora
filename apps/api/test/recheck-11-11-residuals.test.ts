@@ -84,7 +84,7 @@ describe('№75: limits per address no longer shut a center’s Wi-Fi', () => {
 describe('№82: a long seat hold is not taken in production', () => {
   const prod = (over: Record<string, string | undefined> = {}) => validateEnv({
     ...process.env, NODE_ENV: 'production', CORS_ORIGINS: 'https://ilmora.uz', COOKIE_SECURE: 'true', REDIS_MODE: 'redis', SMS_PROVIDER: 'console',
-    SMS_ALLOW_CONSOLE_IN_PRODUCTION: 'true', TOTP_ENCRYPTION_KEY: 'test-totp-key-test-totp-key-test-totp-key-12', ...over,
+    SMS_ALLOW_CONSOLE_IN_PRODUCTION: 'true', TOTP_ENCRYPTION_KEY: 'test-totp-key-test-totp-key-test-totp-key-12', PAYME_ALLOWED_IPS: '185.234.113.1', ...over,
   })
 
   it('PAYMENT_EXPIRES_HOURS=168 holds seats an hour in production; development keeps what is set', () => {
