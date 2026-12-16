@@ -6,7 +6,7 @@ import { isAuthThrottled } from '../src/common/decorators'
 import { AppThrottlerGuard } from '../src/common/guards'
 import { RedisService } from '../src/infra/redis/redis.service'
 import { TenantContext } from '../src/infra/tenancy/tenant-context'
-import { AccountService } from '../src/modules/auth/account.service'
+import { AccountService, failureAddress } from '../src/modules/auth/account.service'
 import { MfaService } from '../src/modules/auth/mfa.service'
 import { AuthController } from '../src/modules/auth/auth.controller'
 import { AuthService } from '../src/modules/auth/auth.service'
@@ -104,6 +104,19 @@ describe('Ж8: sign-in, registration and codes answer only the site itself', () 
   })
 })
 
+describe('16.12 №2: the address a sign-in failure counts against', () => {
+  it('keeps IPv4 as is and groups IPv6 by /64', () => {
+    expect(failureAddress('203.0.113.9')).toBe('203.0.113.9')
+    expect(failureAddress('::ffff:203.0.113.9')).toBe('203.0.113.9')
+    expect(failureAddress(undefined)).toBe('unknown')
+    expect(failureAddress('2001:db8:1:2::1')).toBe('2001:db8:1:2::/64')
+    expect(failureAddress('2001:0db8:0001:0002:ffff:0:0:2')).toBe('2001:db8:1:2::/64')
+    expect(failureAddress('2001:DB8::1')).toBe('2001:db8:0:0::/64')
+    expect(failureAddress('::1')).toBe('0:0:0:0::/64')
+    expect(failureAddress('2001:db8:1:3::1')).not.toBe(failureAddress('2001:db8:1:2::1'))
+  })
+})
+
 describe.skipIf(!DB_AVAILABLE)('Ж7, Ж15: password sign-in lock against PostgreSQL', () => {
   const ctx = new TestContext()
   const env = testEnv({ REDIS_MODE: 'off', LOGIN_MAX_FAILURES: '3', LOGIN_LOCK_SECONDS: '60' })
@@ -134,6 +147,25 @@ describe.skipIf(!DB_AVAILABLE)('Ж7, Ж15: password sign-in lock against Postgre
     expect(codes.filter((c) => c === 429).length).toBeGreaterThanOrEqual(17)
     // Locked by the login — the phone of the same account is locked too, even with the right password.
     await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login: phone, password: 'the right password' }, meta))).rejects.toSatisfy((e) => (e as AppError).getStatus() === 429)
+  })
+
+  it('wrong passwords from another address do not lock the owner out (16.12 №2)', async () => {
+    const t = await ctx.makeTenant('lock-pair')
+    const inT = <T>(fn: () => Promise<T>) => TenantContext.forTenant(t.tenantId, fn)
+    const login = `pair${Math.floor(Math.random() * 1e6)}`
+    await inT(() => accounts.register(t.tenantId, { role: 'STUDENT', login, password: 'the right password' }, meta))
+    const attacker = { ip: '203.0.113.9', userAgent: 'vitest' }
+    const owner = { ip: '198.51.100.7', userAgent: 'vitest' }
+    for (let i = 0; i < 3; i++) await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'wrong wrong' }, attacker))).rejects.toMatchObject({ code: 'invalid_credentials' })
+    // The attacker's address is locked, even with the right password…
+    await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'the right password' }, attacker))).rejects.toSatisfy((e) => (e as AppError).getStatus() === 429)
+    // …the owner's is not.
+    await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'the right password' }, owner))).resolves.toHaveProperty('accessToken')
+    // Another address of the attacker's IPv6 /64 shares its count.
+    const v6a = { ip: '2001:db8:1:2::1', userAgent: 'vitest' }
+    const v6b = { ip: '2001:db8:1:2:ffff::2', userAgent: 'vitest' }
+    for (let i = 0; i < 3; i++) await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'wrong wrong' }, v6a))).rejects.toMatchObject({ code: 'invalid_credentials' })
+    await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'wrong wrong' }, v6b))).rejects.toSatisfy((e) => (e as AppError).getStatus() === 429)
   })
 
   it('a disabled account answers the right password exactly like a wrong one (Ж15)', async () => {

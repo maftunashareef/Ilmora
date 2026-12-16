@@ -37,6 +37,23 @@ export interface PublicUser {
   passwordChangeRequired: boolean
 }
 
+/**
+ * The address a sign-in failure counts against: IPv4 as is, IPv6 by its /64 network (one customer's whole block, so new
+ * addresses from it do not reset the count), 'unknown' when there is none.
+ */
+export function failureAddress(ip: string | undefined): string {
+  if (!ip) return 'unknown'
+  const v6 = ip.toLowerCase().replace(/%.*$/, '')
+  if (!v6.includes(':')) return ip
+  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6)
+  if (mapped) return mapped[1]
+  const [head, tail] = v6.split('::')
+  const left = head ? head.split(':') : []
+  const right = tail ? tail.split(':') : []
+  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
+  return `${groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, '')).join(':')}::/64`
+}
+
 /** Audit actions after which the password is the Super Admin's, not the owner's. */
 const ADMIN_ISSUED_PASSWORD = ['ministry.account.create', 'ministry.account.reset_password'] as const
 
@@ -233,8 +250,9 @@ export class AccountService {
       user = (await this.prisma.client.user.findUnique({ where: { tenantId_login: { tenantId, login } }, include: USER_INCLUDE })) ?? user
     }
     // The failure counter follows the account — its login and its phone share one lock — and is counted before the
-    // password is checked: attempts sent at once cannot all slip under the limit (security review 10.11 №3).
-    const key = user ? this.failureKey(tenantId, user.id) : `login:fail:${tenantId}:${phoneParsed.ok ? `phone:${phoneParsed.e164}` : login}`
+    // password is checked: attempts sent at once cannot all slip under the limit (security review 10.11 №3). It is
+    // kept per address (16.12 №2): wrong passwords from someone else's address never lock the owner out of the account.
+    const key = user ? this.failureKey(tenantId, user.id, meta.ip) : `login:fail:${tenantId}:${phoneParsed.ok ? `phone:${phoneParsed.e164}` : login}:ip:${failureAddress(meta.ip)}`
     await this.countAttempt(key)
 
     // Verify against a dummy hash when the login is unknown so response time does not reveal which logins exist.
@@ -383,7 +401,7 @@ export class AccountService {
     if (!row.passwordHash) throw AppError.invalid('no_password', 'This account signs in without a password')
     // Guessing the current password here counts against the same lock as the sign-in (re-check 11.11 №91): past
     // LOGIN_MAX_FAILURES wrong ones both answer 429 until the lock ends.
-    const failures = this.failureKey(row.tenantId, row.id)
+    const failures = this.failureKey(row.tenantId, row.id, meta.ip)
     await this.countAttempt(failures)
     if (!(await argon2.verify(row.passwordHash, input.currentPassword))) throw AppError.invalid('wrong_password', 'The current password is wrong')
     await this.clearFailures(failures)
@@ -508,9 +526,13 @@ export class AccountService {
     }
   }
 
-  /** The failure counter of one account: the sign-in and «Сменить пароль» share it. */
-  private failureKey(tenantId: string, userId: string): string {
-    return `login:fail:${tenantId}:user:${userId}`
+  /**
+   * The failure counter of one account from one address: the sign-in and «Сменить пароль» share it. Per address, not
+   * per account (16.12 №2): a global lock let anyone keep the owner or a finance admin out by guessing every 15 minutes.
+   * Guessing from many addresses is held by RATE_LIMIT_LOGIN_PER_IP_MINUTE and this limit on each of them.
+   */
+  private failureKey(tenantId: string, userId: string, ip: string | undefined): string {
+    return `login:fail:${tenantId}:user:${userId}:ip:${failureAddress(ip)}`
   }
 
   private async clearFailures(key: string) {
