@@ -172,7 +172,7 @@ export class AuthService {
         displayName = parts[3] ? decodeURIComponent(parts[3]) : 'Google Demo User'
         emailVerified = true
       } else {
-        const res = await fetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(input.idToken)}`)
+        const res = await googleFetch(`https://oauth2.googleapis.com/tokeninfo?id_token=${encodeURIComponent(input.idToken)}`)
         if (!res.ok) {
           throw AppError.unauthorized('Invalid Google token', 'invalid_google_token')
         }
@@ -193,7 +193,7 @@ export class AuthService {
       if (!this.env.GOOGLE_CLIENT_ID || !this.env.GOOGLE_CLIENT_SECRET) {
         throw AppError.invalid('google_unconfigured', 'Google OAuth credentials not configured on server')
       }
-      const tokenRes = await fetch('https://oauth2.googleapis.com/token', {
+      const tokenRes = await googleFetch('https://oauth2.googleapis.com/token', {
         method: 'POST',
         headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
         body: new URLSearchParams({
@@ -221,5 +221,17 @@ export class AuthService {
     }
 
     return this.accounts.loginWithGoogle(tenantId, { googleId, email, emailVerified, displayName, role: input.role, lang: input.lang }, meta)
+  }
+}
+
+/** How long a call to Google may take (16.12 №10): a hung Google must not hold the sign-in request and its socket. */
+export const GOOGLE_TIMEOUT_MS = 10_000
+
+/** fetch to Google with a timeout; a timeout or a network failure answers 503, not 500. */
+export async function googleFetch(url: string, init: RequestInit = {}, timeoutMs = GOOGLE_TIMEOUT_MS): Promise<Response> {
+  try {
+    return await fetch(url, { ...init, signal: AbortSignal.timeout(timeoutMs) })
+  } catch {
+    throw AppError.unavailable('Google sign-in is temporarily unavailable, please try again shortly')
   }
 }

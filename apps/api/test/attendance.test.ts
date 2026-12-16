@@ -60,6 +60,17 @@ describe.skipIf(!DB_AVAILABLE)('attendance: sessions, tokens, check-in rules', (
     })
   })
 
+  it('security review 16.12 №11: the public link answer has only what the check-in page shows', async () => {
+    const { t, session } = await setup()
+    const info = await TenantContext.forTenant(t.tenantId, () => attendance.describeLink(session.id))
+    expect(info).not.toBeNull()
+    expect(Object.keys(info!).sort()).toEqual(['courseTitle', 'groupName', 'session'])
+    expect(Object.keys(info!.session).sort()).toEqual(['date', 'endsAt', 'id', 'startsAt'])
+    expect(info!.session).toMatchObject({ id: session.id, startsAt: session.startsAt.toISOString(), endsAt: session.endsAt.toISOString() })
+    expect(JSON.stringify(info)).not.toMatch(/tokenVersion|groupId|courseId/)
+    expect(await TenantContext.forTenant(t.tenantId, () => attendance.describeLink('no-such-session'))).toBeNull()
+  })
+
   it('session generation is idempotent and never creates attendance', async () => {
     const { t, group } = await setup()
     const before = await TenantContext.forTenant(t.tenantId, () => ctx.prisma.client.lessonSession.count({ where: { groupId: group.id } }))

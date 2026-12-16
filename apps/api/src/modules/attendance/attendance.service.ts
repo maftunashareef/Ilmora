@@ -534,10 +534,21 @@ export class AttendanceService {
   }
 
   /** Public (unauthenticated) look-up so the check-in page can show which lesson the link belongs to. */
+  /**
+   * Public (no sign-in): what the check-in page shows before the student signs in — the lesson's day and time, course
+   * and group. Only these fields (16.12 №11): no token version, ids of the group and course, status or notes.
+   */
   async describeLink(sessionId: string) {
-    const session = await this.prisma.client.lessonSession.findFirst({ where: { id: sessionId }, include: { course: { select: { title: true } }, group: { select: { name: true, timezone: true } } } })
+    const session = await this.prisma.client.lessonSession.findFirst({
+      where: { id: sessionId },
+      select: { id: true, date: true, startsAt: true, endsAt: true, course: { select: { title: true } }, group: { select: { name: true } } },
+    })
     if (!session) return null
-    return { session: SessionsService.toDto(session), courseTitle: session.course.title, groupName: session.group.name }
+    return {
+      session: { id: session.id, date: dateColumnToIso(session.date), startsAt: session.startsAt.toISOString(), endsAt: session.endsAt.toISOString() },
+      courseTitle: session.course.title,
+      groupName: session.group.name,
+    }
   }
 
   async myAttendance(studentId: string) {
