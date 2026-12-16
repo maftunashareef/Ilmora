@@ -127,13 +127,17 @@ const ResourceBase = z.object({
   url: z.string().trim().max(500).nullable().optional(),
   pages: z.number().int().min(0).max(10_000).nullable().optional(),
 }).strict().merge(PublishableInput)
-/** `url` is checked against `file` of the same body: a link without a file, a storage address with one. */
+/** A material's `url`: the uploaded file's storage address when it has a file, otherwise an https link. */
+export const resourceUrlOk = (url: string | null | undefined, hasFile: boolean) => url == null || url === '' || (hasFile ? isSafeMediaUrl(url) : isSafeExternalUrl(url))
+/**
+ * `url` is checked against `file` of the same body. A PATCH without `file` cannot tell yet: it passes the wider media
+ * rule here and ManageService.updateResource checks it against the saved material.
+ */
 const checkResourceUrl = (r: { file?: unknown; url?: string | null }, ctx: z.RefinementCtx) => {
-  if (r.url == null || r.url === '') return
-  const ok = r.file ? isSafeMediaUrl(r.url) : isSafeExternalUrl(r.url)
+  const ok = r.file === undefined && !('file' in r) ? r.url == null || isSafeMediaUrl(r.url) : resourceUrlOk(r.url, !!r.file)
   if (!ok) ctx.addIssue({ code: 'custom', path: ['url'], message: r.file ? 'A file address must be our storage or a plain https link' : 'Must be a plain https link' })
 }
-export const ResourceInput = ResourceBase.superRefine(checkResourceUrl)
+export const ResourceInput = ResourceBase.superRefine((r, ctx) => checkResourceUrl({ ...r, file: r.file ?? null }, ctx))
 export const ResourcePatch = ResourceBase.partial().superRefine(checkResourceUrl)
 
 export const SubjectInput = z.object({ teacherId: id.optional(), name: L, description: L }).strict()

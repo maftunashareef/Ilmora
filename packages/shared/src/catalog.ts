@@ -16,8 +16,11 @@ export type FormatFilter = 'ALL' | LearningFormat
 export const formatFilterFromParam = (v: string | null | undefined): FormatFilter => (v === 'online' ? 'ONLINE' : v === 'offline' ? 'OFFLINE' : 'ALL')
 export const formatFilterToParam = (f: FormatFilter): string => (f === 'ONLINE' ? 'online' : f === 'OFFLINE' ? 'offline' : '')
 
-/** https, a dotted host name (no IP address, no user:password@), an optional port, then any path without spaces. */
-const HTTPS_LINK = /^https:\/\/([a-z0-9-]+\.)+[a-z]{2,}(:\d{1,5})?([/?#]\S*)?$/i
+/**
+ * https, a dotted host name (no IP address, no user:password@), an optional port, then any path without spaces. The top
+ * level may be an internationalized one in its punycode form (`xn--p1ai` for .рф).
+ */
+const HTTPS_LINK = /^https:\/\/([a-z0-9-]+\.)+([a-z]{2,}|xn--[a-z0-9-]{2,})(:\d{1,5})?([/?#]\S*)?$/i
 
 /** External learning links are opened in a new tab, so only plain https links to a named host are accepted. */
 export const isSafeExternalUrl = (value: string | null | undefined): boolean => !!value && value.length <= 500 && HTTPS_LINK.test(value)

@@ -533,7 +533,6 @@ export class AttendanceService {
     return { session: SessionsService.toDto(result), replacedSessionId: result.id !== session.id ? session.id : null }
   }
 
-  /** Public (unauthenticated) look-up so the check-in page can show which lesson the link belongs to. */
   /**
    * Public (no sign-in): what the check-in page shows before the student signs in — the lesson's day and time, course
    * and group. Only these fields (16.12 №11): no token version, ids of the group and course, status or notes.

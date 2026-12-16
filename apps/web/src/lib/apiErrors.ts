@@ -228,6 +228,8 @@ export const API_ERROR_KEYS: Record<string, TKey> = {
   discount_over_limit: 'calc.err.overLimit',
   free_course_no_discount: 'calc.err.freeNoDiscount',
   homework_bad_link: 'hw.badLink',
+  // a material's link that does not fit the saved material (security review 16.12 №1)
+  resource_bad_url: 'hw.badLink',
   homework_zip_not_yet: 'hw.err.zip',
   homework_due_past: 'hw.err.duePast',
   homework_has_submissions: 'hw.err.hasSubmissions',

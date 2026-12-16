@@ -4,6 +4,7 @@ import { ThrottlerGuard } from '@nestjs/throttler'
 import type { Role } from '../generated/prisma/enums'
 import { REFRESH_COOKIE } from '../modules/auth/token.service'
 import { sha256 } from './crypto'
+import { failureAddress } from './ip'
 import { type AuthenticatedRequest, IS_PUBLIC_KEY, isAuthThrottled, isLoginThrottled, isSessionThrottled, ROLES_KEY, WITH_ISSUED_PASSWORD_KEY } from './decorators'
 import { AppError } from './errors'
 
@@ -71,7 +72,7 @@ export class AppThrottlerGuard extends ThrottlerGuard {
     // A password sign-in counts per address and login (№75); the wide per-address limit is the `loginIp` throttler.
     if (context && isLoginThrottled(context)) {
       const login = String((r as unknown as { body?: { login?: unknown } }).body?.login ?? '').trim().normalize('NFKC').toLowerCase().slice(0, 64)
-      return `ip:${r.ip ?? 'unknown'}:login:${sha256(login).slice(0, 16)}`
+      return `ip:${failureAddress(r.ip)}:login:${sha256(login).slice(0, 16)}`
     }
     if (context && isAuthThrottled(context)) return `ip:${r.ip ?? 'unknown'}`
     if (r.actor?.id) return `u:${r.actor.id}`

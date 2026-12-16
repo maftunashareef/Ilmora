@@ -19,6 +19,7 @@ import { SessionsService } from '../sessions/sessions.service'
 import { SiteService } from '../site/site.service'
 import { lockConsents } from '../students/students.service'
 import { ONLINE_PROVIDER } from './online-provider'
+import { resourceUrlOk } from './manage.schemas'
 import type { AvatarUploadUrlInput, CenterStatusInput, CourseInput, CoursePatch, GroupInput, PackageInput, PlaylistInput, PublishableInput, ResourceInput, SubjectInput, TeacherInput, TeacherPatch, UserRolesInput, VideoInput } from './manage.schemas'
 import { Role } from '../../generated/prisma/enums'
 
@@ -711,7 +712,12 @@ export class ManageService {
     if (input.kind) data.kind = up(input.kind)
     if (input.courseId !== undefined) data.courseId = input.courseId
     if (input.file !== undefined) { data.fileName = input.file?.name ?? null; data.fileSize = input.file?.size ?? null; data.fileMime = input.file?.mime ?? null; data.storageKey = input.file?.key ?? null }
-    if (input.url !== undefined) data.url = input.url
+    if (input.url !== undefined) {
+      // A PATCH that leaves the file as it is: the link rule follows the saved material (16.12 №1).
+      const hasFile = input.file !== undefined ? !!input.file : !!(r.fileName || r.storageKey)
+      if (!resourceUrlOk(input.url, hasFile)) throw AppError.invalid('resource_bad_url', hasFile ? 'A file address must be our storage or a plain https link' : 'Must be a plain https link')
+      data.url = input.url
+    }
     if (input.pages !== undefined) data.pages = input.pages
     const updated = await this.prisma.client.resource.update({ where: { id }, data: data as Prisma.ResourceUncheckedUpdateInput })
     return toResource(updated)

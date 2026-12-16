@@ -3,6 +3,7 @@ import { type Lang, type MfaChallengeDto, OFFER_VERSION, formatUzPhone, normaliz
 import argon2 from 'argon2'
 import { randomToken } from '../../common/crypto'
 import { AppError, uniqueConstraintOf } from '../../common/errors'
+import { failureAddress } from '../../common/ip'
 import { forgetAccountState } from '../../common/request-context.middleware'
 import { ENV, type Env } from '../../config/env'
 import type { Role } from '../../generated/prisma/enums'
@@ -13,6 +14,8 @@ import { AuditService } from '../audit/audit.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { MfaService } from './mfa.service'
 import { type SessionMeta, TokenService } from './token.service'
+
+export { failureAddress }
 
 export interface PublicUser {
   id: string
@@ -35,23 +38,6 @@ export interface PublicUser {
    * for a new one first (POST /v1/auth/password).
    */
   passwordChangeRequired: boolean
-}
-
-/**
- * The address a sign-in failure counts against: IPv4 as is, IPv6 by its /64 network (one customer's whole block, so new
- * addresses from it do not reset the count), 'unknown' when there is none.
- */
-export function failureAddress(ip: string | undefined): string {
-  if (!ip) return 'unknown'
-  const v6 = ip.toLowerCase().replace(/%.*$/, '')
-  if (!v6.includes(':')) return ip
-  const mapped = /^::ffff:(\d+\.\d+\.\d+\.\d+)$/.exec(v6)
-  if (mapped) return mapped[1]
-  const [head, tail] = v6.split('::')
-  const left = head ? head.split(':') : []
-  const right = tail ? tail.split(':') : []
-  const groups = tail === undefined ? left : [...left, ...Array(Math.max(0, 8 - left.length - right.length)).fill('0'), ...right]
-  return `${groups.slice(0, 4).map((g) => (g || '0').replace(/^0+(?=.)/, '')).join(':')}::/64`
 }
 
 /** Audit actions after which the password is the Super Admin's, not the owner's. */
@@ -256,9 +242,13 @@ export class AccountService {
     await this.countAttempt(key)
 
     // Verify against a dummy hash when the login is unknown so response time does not reveal which logins exist.
+    // Guessing one account from many addresses (16.12 №2): past the ceiling each attempt is slowed down, never refused.
+    const accountKey = user ? this.accountFailureKey(tenantId, user.id) : null
+    if (accountKey && (await this.readCount(accountKey)) >= this.env.LOGIN_ACCOUNT_SLOW_AFTER) await sleep(this.env.LOGIN_ACCOUNT_DELAY_MS)
     let ok = false
     if (user?.passwordHash) ok = await argon2.verify(user.passwordHash, input.password)
     else await argon2.verify(await this.dummyHash, input.password)
+    if (user && accountKey && !ok) await this.countAccountFailure(tenantId, user.id, accountKey)
     if (!user || !ok) throw AppError.unauthorized('Invalid login or password', 'invalid_credentials')
     // Do not reveal that the password was correct for a disabled account: answer exactly as for a wrong password (Ж15).
     if (!user.isActive) throw AppError.unauthorized('Invalid login or password', 'invalid_credentials')
@@ -485,9 +475,31 @@ export class AccountService {
 
   // ── counters shared across replicas through Redis; per process when REDIS_MODE=off ──
   /** One more in a window of `seconds` that starts with the first: the count so far and the seconds the window has left. */
+  /** Wrong passwords for one account from every address; one audit event when it crosses the ceiling. */
+  private async countAccountFailure(tenantId: string, userId: string, key: string) {
+    const { count } = await this.bump(key, this.env.LOGIN_ACCOUNT_WINDOW_SECONDS).catch(() => ({ count: 0 }))
+    if (count !== this.env.LOGIN_ACCOUNT_SLOW_AFTER) return
+    await this.audit.record({ tenantId, action: 'auth.login.account_slowed', entityType: 'User', entityId: userId, after: { failures: count, windowSeconds: this.env.LOGIN_ACCOUNT_WINDOW_SECONDS, delayMs: this.env.LOGIN_ACCOUNT_DELAY_MS } }).catch(() => undefined)
+  }
+
+  /** The current value of a counter (0 when absent or when Redis does not answer). */
+  private async readCount(key: string): Promise<number> {
+    if (this.redis.off) {
+      const rec = this.memoryFailures.get(key)
+      return rec && rec.expires > Date.now() ? rec.count : 0
+    }
+    return Number(await this.redis.cache.get(key).catch(() => null)) || 0
+  }
+
+  private accountFailureKey(tenantId: string, userId: string): string {
+    return `login:fail:${tenantId}:user:${userId}:all`
+  }
+
   private async bump(key: string, seconds: number): Promise<{ count: number; ttl: number }> {
     if (this.redis.off) {
       const now = Date.now()
+      // Expired counters are dropped so the in-memory map does not grow without end (REDIS_MODE=off only).
+      if (this.memoryFailures.size > 10_000) for (const [k, v] of this.memoryFailures) if (v.expires <= now) this.memoryFailures.delete(k)
       const rec = this.memoryFailures.get(key)
       const cur = rec && rec.expires > now ? rec : { count: 0, expires: now + seconds * 1000 }
       cur.count += 1
@@ -540,3 +552,5 @@ export class AccountService {
     await this.redis.cache.del(key).catch(() => undefined)
   }
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

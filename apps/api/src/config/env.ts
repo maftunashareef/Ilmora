@@ -167,6 +167,13 @@ export const EnvSchema = z.object({
   /** Password sign-in: after this many failures for one login the login is locked for LOGIN_LOCK_SECONDS. */
   LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(10),
   LOGIN_LOCK_SECONDS: z.coerce.number().int().positive().default(900),
+  /**
+   * One account, all addresses together (16.12 №2): past this many wrong passwords in LOGIN_ACCOUNT_WINDOW_SECONDS every
+   * further attempt waits LOGIN_ACCOUNT_DELAY_MS before the password is checked. Never a lock: the owner still signs in.
+   */
+  LOGIN_ACCOUNT_SLOW_AFTER: z.coerce.number().int().positive().default(100),
+  LOGIN_ACCOUNT_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
+  LOGIN_ACCOUNT_DELAY_MS: z.coerce.number().int().min(0).max(30_000).default(3000),
   /** Google OAuth credentials (optional; enables Google Sign-In) */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),

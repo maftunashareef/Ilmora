@@ -4,6 +4,7 @@ import { afterAll, afterEach, beforeAll, describe, expect, it, vi } from 'vitest
 import type { AppError } from '../src/common/errors'
 import { isAuthThrottled } from '../src/common/decorators'
 import { AppThrottlerGuard } from '../src/common/guards'
+import { throttlers } from '../src/common/throttlers'
 import { RedisService } from '../src/infra/redis/redis.service'
 import { TenantContext } from '../src/infra/tenancy/tenant-context'
 import { AccountService, failureAddress } from '../src/modules/auth/account.service'
@@ -114,6 +115,22 @@ describe('16.12 №2: the address a sign-in failure counts against', () => {
     expect(failureAddress('2001:DB8::1')).toBe('2001:db8:0:0::/64')
     expect(failureAddress('::1')).toBe('0:0:0:0::/64')
     expect(failureAddress('2001:db8:1:3::1')).not.toBe(failureAddress('2001:db8:1:2::1'))
+    // IPv4-mapped IPv6 in hex or full form is the IPv4 address, not one shared bucket.
+    expect(failureAddress('::ffff:cb00:7109')).toBe('203.0.113.9')
+    expect(failureAddress('0:0:0:0:0:ffff:cb00:7109')).toBe('203.0.113.9')
+    expect(failureAddress('::ffff:c633:6407')).toBe('198.51.100.7')
+  })
+
+  it('the sign-in limits of the throttler count IPv6 by /64 too', async () => {
+    const guard = Object.create(AppThrottlerGuard.prototype) as AppThrottlerGuard
+    const tracker = (req: Record<string, unknown>, ctx: ExecutionContext) => (guard as unknown as { getTracker: (r: Record<string, unknown>, c: ExecutionContext) => Promise<string> }).getTracker(req, ctx)
+    const login = route(AuthController, 'login')
+    expect(await tracker({ ip: '2001:db8:1:2::1', body: { login: 'aziz' } }, login)).toBe(await tracker({ ip: '2001:db8:1:2:ffff::9', body: { login: 'aziz' } }, login))
+    expect(await tracker({ ip: '2001:db8:1:2::1', body: { login: 'aziz' } }, login)).toMatch(/^ip:2001:db8:1:2::\/64:login:/)
+    const loginIp = throttlers(testEnv()).find((t) => t.name === 'loginIp')!
+    const byNetwork = loginIp.getTracker as unknown as (r: Record<string, unknown>) => string
+    expect(byNetwork({ ip: '2001:db8:1:2::1' })).toBe(byNetwork({ ip: '2001:db8:1:2:abcd::2' }))
+    expect(byNetwork({ ip: '203.0.113.9' })).toBe('ip:203.0.113.9')
   })
 })
 
@@ -166,6 +183,31 @@ describe.skipIf(!DB_AVAILABLE)('Ж7, Ж15: password sign-in lock against Postgre
     const v6b = { ip: '2001:db8:1:2:ffff::2', userAgent: 'vitest' }
     for (let i = 0; i < 3; i++) await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'wrong wrong' }, v6a))).rejects.toMatchObject({ code: 'invalid_credentials' })
     await expect(inT(() => accounts.loginWithPassword(t.tenantId, { login, password: 'wrong wrong' }, v6b))).rejects.toSatisfy((e) => (e as AppError).getStatus() === 429)
+  })
+
+  it('wrong passwords for one account from many addresses slow it down past the ceiling, never lock the owner out (16.12 №2)', async () => {
+    const slowEnv = testEnv({ REDIS_MODE: 'off', LOGIN_MAX_FAILURES: '3', LOGIN_LOCK_SECONDS: '60', LOGIN_ACCOUNT_SLOW_AFTER: '4', LOGIN_ACCOUNT_DELAY_MS: '300' })
+    const slow = new AccountService(ctx.prisma, ctx.tokens, ctx.audit, new RedisService(slowEnv), notificationsStub, slowEnv, new MfaService(ctx.prisma, ctx.tokens, ctx.audit, new RedisService(slowEnv), slowEnv))
+    const t = await ctx.makeTenant('lock-slow')
+    const inT = <T>(fn: () => Promise<T>) => TenantContext.forTenant(t.tenantId, fn)
+    const login = `slow${Math.floor(Math.random() * 1e6)}`
+    const opened = await inT(() => slow.register(t.tenantId, { role: 'STUDENT', login, password: 'the right password' }, meta))
+    const timed = async (ip: string, password: string) => {
+      const started = Date.now()
+      const outcome = await inT(() => slow.loginWithPassword(t.tenantId, { login, password }, { ip, userAgent: 'vitest' })).then(() => 'ok', (e: AppError) => e.code)
+      return { outcome, ms: Date.now() - started }
+    }
+    // Four addresses, one wrong password each: under the per-address limit, the account reaches its ceiling.
+    for (let i = 1; i <= 4; i++) expect((await timed(`203.0.113.${i}`, 'wrong wrong')).outcome).toBe('invalid_credentials')
+    const events = await TenantContext.system(() => ctx.prisma.client.auditEvent.findMany({ where: { tenantId: t.tenantId, action: 'auth.login.account_slowed', entityId: opened.user.id } }), { tenantId: t.tenantId })
+    expect(events).toHaveLength(1)
+    // Past the ceiling: slowed, but still answered — and the owner with the right password still gets in.
+    const next = await timed('203.0.113.5', 'wrong wrong')
+    expect(next.outcome).toBe('invalid_credentials')
+    expect(next.ms).toBeGreaterThanOrEqual(290)
+    const owner = await timed('198.51.100.7', 'the right password')
+    expect(owner.outcome).toBe('ok')
+    expect(owner.ms).toBeGreaterThanOrEqual(290)
   })
 
   it('a disabled account answers the right password exactly like a wrong one (Ж15)', async () => {

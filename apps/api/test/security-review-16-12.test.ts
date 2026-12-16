@@ -7,6 +7,12 @@ import { PaymeController } from '../src/modules/payments/payme/payme.controller'
 import { PAYME, PaymeError, type PaymeService } from '../src/modules/payments/payme/payme.service'
 import type { PrismaService } from '../src/infra/prisma/prisma.service'
 import { testEnv } from './helpers'
+import { notificationsStub } from './stubs'
+import type { AuditService } from '../src/modules/audit/audit.service'
+import { ManageService } from '../src/modules/manage/manage.service'
+import { ResourcePatch } from '../src/modules/manage/manage.schemas'
+import type { SessionsService } from '../src/modules/sessions/sessions.service'
+import type { SiteService } from '../src/modules/site/site.service'
 
 describe('security review 16.12 №3: failed Payme sign-ins are limited per address', () => {
   it('blocks an address after maxFailures wrong passwords until the window ends; other addresses go on', () => {
@@ -21,6 +27,15 @@ describe('security review 16.12 №3: failed Payme sign-ins are limited per addr
     expect(limiter.blocked('203.0.113.1', now + 60_001)).toBe(false)
     limiter.fail('203.0.113.1', now + 60_001)
     expect(limiter.blocked('203.0.113.1', now + 60_001)).toBe(false)
+  })
+
+  it('counts IPv6 by /64 and keeps live blocks when it drops old entries', () => {
+    const limiter = new FailedAuthLimiter(2, 60_000)
+    limiter.fail('2001:db8:1:2::1', 0)
+    limiter.fail('2001:db8:1:2::ffff', 0)
+    expect(limiter.blocked('2001:db8:1:2:abcd::5', 0)).toBe(true)
+    for (let i = 0; i < 10_050; i++) limiter.fail(`10.${(i >> 16) & 255}.${(i >> 8) & 255}.${i & 255}`, i < 10_000 ? -120_000 : 1)
+    expect(limiter.blocked('2001:db8:1:2::1', 2)).toBe(true)
   })
 
   it('the controller stops checking the password of an address past the limit, and answers -32504 over HTTP 200', async () => {
@@ -69,5 +84,28 @@ describe('security review 16.12 №10: calls to Google have a timeout', () => {
     vi.stubGlobal('fetch', vi.fn(async () => new Response('{"ok":true}', { status: 200 })))
     const res = await googleFetch('https://oauth2.googleapis.com/tokeninfo?id_token=x')
     expect(await res.json()).toEqual({ ok: true })
+  })
+})
+
+describe('security review 16.12 №1: a PATCH of a material without `file` follows the saved material', () => {
+  const resource = (row: { fileName: string | null; storageKey: string | null }) => ({ id: 'r1', tenantId: 't1', teacherId: 'tp1', centerId: null, ...row })
+  const service = (row: { fileName: string | null; storageKey: string | null }) => {
+    const update = vi.fn(async () => ({ ...resource(row), title: {}, description: {}, kind: 'LINK', status: 'DRAFT', visibility: 'PUBLIC', audience: null, createdAt: new Date(), updatedAt: new Date() }))
+    const client = { resource: { findFirst: vi.fn(async () => resource(row)), update } }
+    const manage = new ManageService({ client } as unknown as PrismaService, { record: async () => undefined } as unknown as AuditService, {} as unknown as SessionsService, {} as unknown as SiteService, notificationsStub, testEnv())
+    return { manage, update }
+  }
+  const admin = { id: 'u1', roles: ['PLATFORM_ADMIN' as const], centerId: null }
+  const key = 'resources/t1/tp1-1700000000000-ab12cd34.pdf'
+
+  it('a material with a file keeps a storage address; a link material refuses it', async () => {
+    const withFile = service({ fileName: 'a.pdf', storageKey: key })
+    await withFile.manage.updateResource('t1', admin, 'r1', ResourcePatch.parse({ url: `/${key}` }) as never).catch(() => undefined)
+    expect(withFile.update).toHaveBeenCalledTimes(1)
+    const link = service({ fileName: null, storageKey: null })
+    await expect(link.manage.updateResource('t1', admin, 'r1', ResourcePatch.parse({ url: `/${key}` }) as never)).rejects.toMatchObject({ code: 'resource_bad_url' })
+    expect(link.update).not.toHaveBeenCalled()
+    await link.manage.updateResource('t1', admin, 'r1', ResourcePatch.parse({ url: 'https://example.uz/x' }) as never).catch(() => undefined)
+    expect(link.update).toHaveBeenCalledTimes(1)
   })
 })
