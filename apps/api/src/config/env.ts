@@ -167,6 +167,13 @@ export const EnvSchema = z.object({
   /** Password sign-in: after this many failures for one login the login is locked for LOGIN_LOCK_SECONDS. */
   LOGIN_MAX_FAILURES: z.coerce.number().int().positive().default(10),
   LOGIN_LOCK_SECONDS: z.coerce.number().int().positive().default(900),
+  /**
+   * One account, all addresses together (16.12 №2): past this many wrong passwords in LOGIN_ACCOUNT_WINDOW_SECONDS every
+   * further attempt waits LOGIN_ACCOUNT_DELAY_MS before the password is checked. Never a lock: the owner still signs in.
+   */
+  LOGIN_ACCOUNT_SLOW_AFTER: z.coerce.number().int().positive().default(100),
+  LOGIN_ACCOUNT_WINDOW_SECONDS: z.coerce.number().int().positive().default(3600),
+  LOGIN_ACCOUNT_DELAY_MS: z.coerce.number().int().min(0).max(30_000).default(3000),
   /** Google OAuth credentials (optional; enables Google Sign-In) */
   GOOGLE_CLIENT_ID: z.string().optional(),
   GOOGLE_CLIENT_SECRET: z.string().optional(),
@@ -204,8 +211,8 @@ export function validateEnv(raw: Record<string, unknown>): Env {
     }
     if (!env.CENTER_CODE_KEY) console.warn('CENTER_CODE_KEY is not set: the centers\' live check-in codes are off, only the standing poster codes work (openssl rand -base64 32)')
     if (!env.CARD_ID_SECRET) console.warn('CARD_ID_SECRET is not set: graduate card ids are keyed with a key derived from JWT_ACCESS_SECRET (openssl rand -base64 32)')
-    // Credentials and signatures still gate every callback; the allowlist is the second lock, so its absence is logged, not fatal.
-    if (paymeConfigured(env) && env.PAYME_ALLOWED_IPS.length === 0) console.warn('PAYME_ALLOWED_IPS is empty: Payme callbacks are accepted from any address (credentials are still checked)')
+    // The allowlist is the second lock beside the Payme key: with an empty one a leaked key pays from any address (16.12 №3).
+    if (paymeConfigured(env) && env.PAYME_ALLOWED_IPS.length === 0) throw new Error('PAYME_ALLOWED_IPS must list Payme\'s callback addresses in production (comma-separated; see infra/uzcloud/api.env.example)')
     if (env.PAYME_SANDBOX_PAYMENT_IDS.length) console.warn(`PAYME_SANDBOX_PAYMENT_IDS is set: the Payme test key is accepted for ${env.PAYME_SANDBOX_PAYMENT_IDS.length} test order(s). Clear it once Payme's tests pass.`)
   }
   return env

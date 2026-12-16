@@ -164,11 +164,13 @@ describe.skipIf(!DB_AVAILABLE)('Re-check 11.11: sign-in and accounts', () => {
 
   it('№91: guessing the current password in «Сменить пароль» is locked like the sign-in, and shares its lock', async () => {
     const s = await withPassword('rc-91')
-    const change = (currentPassword: string) => s.inT(() => accounts.changePassword({ id: s.user.id, tenantId: s.tenantId }, { currentPassword, newPassword: 'second-password-2' }, meta()))
+    // The lock is per account and address (16.12 №2): one address guesses here.
+    const from = meta()
+    const change = (currentPassword: string) => s.inT(() => accounts.changePassword({ id: s.user.id, tenantId: s.tenantId }, { currentPassword, newPassword: 'second-password-2' }, from))
     for (let i = 0; i < env.LOGIN_MAX_FAILURES; i++) await expect(change(`wrong-password-${i}`)).rejects.toMatchObject({ code: 'wrong_password' })
-    // Past the limit even the right password answers 429 — here and at the sign-in.
+    // Past the limit even the right password answers 429 — here and at the sign-in from the same address.
     await expect(change('first-password-1')).rejects.toMatchObject({ code: 'rate_limited' })
-    await expect(s.inT(() => accounts.loginWithPassword(s.tenantId, { login: s.user.login, password: 'first-password-1' }, meta()))).rejects.toMatchObject({ code: 'rate_limited' })
+    await expect(s.inT(() => accounts.loginWithPassword(s.tenantId, { login: s.user.login, password: 'first-password-1' }, from))).rejects.toMatchObject({ code: 'rate_limited' })
   })
 
   it('№89: a sign-in step from before a password reset no longer links an authenticator app', async () => {

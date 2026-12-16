@@ -7,6 +7,22 @@ const hhmm = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/)
 const status = z.enum(['draft', 'published', 'archived'])
 const visibility = z.enum(['public', 'private'])
 
+/**
+ * Links and media addresses a teacher or a center saves and the site renders (security check 19.11 №3, 16.12 №1).
+ * - a link (material, video link): a plain https link to a named host (`isSafeExternalUrl`);
+ * - a media address (cover, thumbnail, avatar, banner, uploaded video): that, a key of our storage
+ *   (`<prefix>/...`), or a path on this site (`/images/...`, `/<key>` when storage has no public base).
+ * Never `javascript:`, `data:`, `http:`, `//host`, `/\\host`, IP hosts or `..` in a key. '' is kept as "no value".
+ */
+const STORAGE_PREFIXES = ['avatars', 'banners', 'courses', 'thumbnails', 'videos', 'resources', 'universities']
+/** Segments of letters, digits, `_`, `-` and `.` that never start with a dot, so `.` and `..` are impossible. */
+const SAFE_SEGMENTS = /^[A-Za-z0-9_-][A-Za-z0-9._-]*(\/[A-Za-z0-9_-][A-Za-z0-9._-]*)*$/
+const isStorageKey = (v: string) => v.includes('/') && SAFE_SEGMENTS.test(v) && STORAGE_PREFIXES.includes(v.split('/')[0])
+const isSitePath = (v: string) => v.startsWith('/') && SAFE_SEGMENTS.test(v.slice(1))
+export const isSafeMediaUrl = (v: string) => v === '' || isSafeExternalUrl(v) || isStorageKey(v) || isSitePath(v)
+export const SafeMediaUrl = z.string().trim().max(500).refine(isSafeMediaUrl, { message: 'Must be a plain https link, a path on this site or a storage key' })
+const SafeLink = z.string().trim().max(500).refine((v) => v === '' || isSafeExternalUrl(v), 'Must be a plain https link')
+
 export const PublishableInput = z.object({
   status: status.optional(),
   visibility: visibility.optional(),
@@ -72,7 +88,7 @@ export const CourseInput = z.object({
   /** Monthly price in so'm (converted to tiyin server-side). */
   price: z.number().int().min(0).max(100_000_000),
   coverSeed: z.number().int().min(0).max(10_000).optional(),
-  imageUrl: z.string().max(500).nullable().optional(),
+  imageUrl: SafeMediaUrl.nullable().optional(),
   meyosGrant: z.boolean().optional(),
   /** A discount window; null removes it, leaving it out keeps the current one. Only the Super Admin or the course's center may set it. */
   discount: DiscountInput.nullable().optional(),
@@ -84,9 +100,9 @@ export const VideoInput = z.object({
   courseId: id.nullable().optional(),
   title: L,
   description: L,
-  source: z.union([z.object({ kind: z.literal('link'), url: z.string().url().max(500) }).strict(), z.object({ kind: z.literal('upload'), key: z.string().max(300), url: z.string().max(500).optional() }).strict()]),
+  source: z.union([z.object({ kind: z.literal('link'), url: SafeLink.refine((v) => v !== '', 'A video link is required') }).strict(), z.object({ kind: z.literal('upload'), key: z.string().max(300), url: SafeMediaUrl.optional() }).strict()]),
   durationSec: z.number().int().min(0).max(86_400).default(0),
-  thumbnailUrl: z.string().max(500).nullable().optional(),
+  thumbnailUrl: SafeMediaUrl.nullable().optional(),
   coverSeed: z.number().int().min(0).max(10_000).optional(),
 }).strict().merge(PublishableInput)
 export const VideoPatch = VideoInput.partial()
@@ -100,17 +116,29 @@ export const PlaylistInput = z.object({
 }).strict().merge(PublishableInput)
 export const PlaylistPatch = PlaylistInput.partial()
 
-export const ResourceInput = z.object({
+const ResourceBase = z.object({
   teacherId: id.optional(),
   courseId: id.nullable().optional(),
   title: L,
   description: L,
   kind: z.enum(['pdf', 'doc', 'sheet', 'link', 'other']),
   file: z.object({ name: z.string().max(200), size: z.number().int().min(0), mime: z.string().max(100), key: z.string().max(300).optional() }).strict().nullable().optional(),
-  url: z.string().max(500).nullable().optional(),
+  /** With `file`: the uploaded file's storage address (media rule); without it: the material link (https only). */
+  url: z.string().trim().max(500).nullable().optional(),
   pages: z.number().int().min(0).max(10_000).nullable().optional(),
 }).strict().merge(PublishableInput)
-export const ResourcePatch = ResourceInput.partial()
+/** A material's `url`: the uploaded file's storage address when it has a file, otherwise an https link. */
+export const resourceUrlOk = (url: string | null | undefined, hasFile: boolean) => url == null || url === '' || (hasFile ? isSafeMediaUrl(url) : isSafeExternalUrl(url))
+/**
+ * `url` is checked against `file` of the same body. A PATCH without `file` cannot tell yet: it passes the wider media
+ * rule here and ManageService.updateResource checks it against the saved material.
+ */
+const checkResourceUrl = (r: { file?: unknown; url?: string | null }, ctx: z.RefinementCtx) => {
+  const ok = r.file === undefined && !('file' in r) ? r.url == null || isSafeMediaUrl(r.url) : resourceUrlOk(r.url, !!r.file)
+  if (!ok) ctx.addIssue({ code: 'custom', path: ['url'], message: r.file ? 'A file address must be our storage or a plain https link' : 'Must be a plain https link' })
+}
+export const ResourceInput = ResourceBase.superRefine((r, ctx) => checkResourceUrl({ ...r, file: r.file ?? null }, ctx))
+export const ResourcePatch = ResourceBase.partial().superRefine(checkResourceUrl)
 
 export const SubjectInput = z.object({ teacherId: id.optional(), name: L, description: L }).strict()
 /** What a center is (`Center.kind`): a learning center, a university, a college, a technikum, a lyceum or a school. */
@@ -147,17 +175,13 @@ export const CenterTeacherInput = z.object({
   bio: L.optional(),
   tagline: L.optional(),
   expertise: z.array(z.string().max(60)).max(20).optional(),
-  avatarUrl: z.string().max(500).nullable().optional(),
+  avatarUrl: SafeMediaUrl.nullable().optional(),
   login: z.string().trim().min(3).max(32).optional(),
 }).strict()
 export const CenterTeacherPatch = CenterTeacherInput.omit({ login: true }).partial()
 export type CenterTeacherInput = z.infer<typeof CenterTeacherInput>
 export type CenterTeacherPatch = z.infer<typeof CenterTeacherPatch>
 export const CategoryInput = z.object({ name: L, glyph: z.string().max(8).optional(), sortOrder: z.number().int().optional() }).strict()
-export const SafeMediaUrl = z.string().max(500).refine((val) => {
-  if (!val) return true
-  return /^(https?:\/\/|\/|avatars\/|banners\/)/i.test(val)
-}, { message: 'Must be a valid HTTP/HTTPS URL, relative path, or storage key' })
 
 export const TeacherInput = z.object({
   name: z.string().min(1).max(120),

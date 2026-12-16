@@ -38,7 +38,10 @@ Never commit the file, never paste the keys into a chat.
 | Payme | Key (production) | `PAYME_KEY` |
 | Payme | Test key (sandbox) | `PAYME_TEST_KEY` |
 
-Optional source-IP allow-list: `PAYME_ALLOWED_IPS` (comma-separated; leave empty to accept any).
+Source-IP allow-list: `PAYME_ALLOWED_IPS` (comma-separated). **Required in production** whenever Payme is connected
+(`PAYME_MERCHANT_ID` plus `PAYME_KEY` or `PAYME_TEST_KEY`): the API refuses to start with an empty list (security
+review 16.12 №3). Only development and tests accept any address. The sandbox (test.paycom.uz) must call from the
+listed addresses too, or its acceptance tests get -32504.
 Payme publishes its callers as 185.234.113.1 – 185.234.113.15; the full comma-separated line is in
 `infra/uzcloud/api.env.example`.
 

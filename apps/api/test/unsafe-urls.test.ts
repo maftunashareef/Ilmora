@@ -116,32 +116,10 @@ const FIELDS: Field[] = [
 ]
 
 /**
- * Finding №3 is open: the bad values each field still accepts today. When a schema is fixed, its entry
- * fails the test below; delete it (the field is then held to the rule strictly).
+ * Bad values a field may still accept, by field name. Empty since the fix of 16.12 (finding №1 of that check):
+ * every field above is held to its rule strictly. A new exception needs a reason in review.
  */
-const ANY_STRING = ALL
-/** `z.string().url()`: needs a scheme and a host, but any scheme and any host. */
-const ZOD_URL: Bad[] = ['javascript:', 'JavaScript: (case)', 'leading space', 'java<TAB>script:', 'java<LF>script:', 'control char', 'vbscript:', 'data:', 'http:', 'userinfo', 'https:host', 'https:/\\host', 'IP host', 'localhost', 'metadata IP']
-/** `SafeMediaUrl`: anything starting with `/`, `http(s)://`, `avatars/` or `banners/`. */
-const SAFE_MEDIA_URL: Bad[] = ['//host', '/\\host', '/<TAB>/host', '/<LF>/host', 'http:', 'userinfo', 'IP host', 'localhost', 'metadata IP', 'key traversal']
-const KNOWN_GAPS_N3: Record<string, readonly Bad[]> = {
-  'CourseInput.imageUrl': ANY_STRING,
-  'CoursePatch.imageUrl': ANY_STRING,
-  'VideoInput.source[kind=link].url': ZOD_URL,
-  'VideoPatch.source[kind=link].url': ZOD_URL,
-  'VideoInput.source[kind=upload].url': ANY_STRING,
-  'VideoPatch.source[kind=upload].url': ANY_STRING,
-  'VideoInput.thumbnailUrl': ANY_STRING,
-  'VideoPatch.thumbnailUrl': ANY_STRING,
-  'ResourceInput.url': ANY_STRING,
-  'ResourcePatch.url': ANY_STRING,
-  'CenterTeacherInput.avatarUrl': ANY_STRING,
-  'CenterTeacherPatch.avatarUrl': ANY_STRING,
-  'TeacherInput.avatarUrl': SAFE_MEDIA_URL,
-  'TeacherPatch.avatarUrl': SAFE_MEDIA_URL,
-  'TeacherInput.bannerUrl': SAFE_MEDIA_URL,
-  'TeacherPatch.bannerUrl': SAFE_MEDIA_URL,
-}
+const KNOWN_GAPS_N3: Record<string, readonly Bad[]> = {}
 
 const accepts = (f: Field, value: string) => {
   try {
@@ -164,6 +142,20 @@ describe('Finding №3: course, material, video and avatar schemas refuse unsafe
       }
     })
   }
+
+  it('a material with an uploaded file keeps its storage address; without a file only an https link (16.12 №1)', () => {
+    const file = { name: 'a.pdf', size: 10, mime: 'application/pdf' }
+    const key = 'resources/tenant-1/profile-1-1700000000000-ab12cd34.pdf'
+    for (const url of [`/${key}`, key, `${PUBLIC_BASE}/${key}`]) expect(accepts({ ...FIELDS[0], schema: ResourceInput, body: (v) => ({ ...resourceBase, kind: 'pdf', file, url: v }) }, url), url).toBe(true)
+    for (const url of [`/${key}`, key, 'javascript:alert(1)']) expect(accepts({ ...FIELDS[0], schema: ResourceInput, body: (v) => ({ ...resourceBase, url: v }) }, url), url).toBe(false)
+    for (const bad of ALL) expect(accepts({ ...FIELDS[0], schema: ResourcePatch, body: (v) => ({ file, url: v }) }, BAD[bad]), bad).toBe(false)
+  })
+
+  it('a storage key needs one of our upload prefixes', () => {
+    const avatar = FIELDS.find((f) => f.name === 'TeacherInput.avatarUrl')!
+    for (const v of ['evil.example/x.jpg', 'avatarsX', 'avatars', 'courses/../x.jpg', 'courses/.hidden/x.jpg']) expect(accepts(avatar, v), v).toBe(false)
+    for (const v of ['avatars/t/p-1.webp', 'banners/t/p-1.jpg', '']) expect(accepts(avatar, v), v).toBe(true)
+  })
 
   it('the known-gap list names only checked fields and bad values', () => {
     for (const [name, bads] of Object.entries(KNOWN_GAPS_N3)) {

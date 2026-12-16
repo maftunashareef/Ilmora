@@ -3,6 +3,7 @@ import { type Lang, type MfaChallengeDto, OFFER_VERSION, formatUzPhone, normaliz
 import argon2 from 'argon2'
 import { randomToken } from '../../common/crypto'
 import { AppError, uniqueConstraintOf } from '../../common/errors'
+import { failureAddress } from '../../common/ip'
 import { forgetAccountState } from '../../common/request-context.middleware'
 import { ENV, type Env } from '../../config/env'
 import type { Role } from '../../generated/prisma/enums'
@@ -13,6 +14,8 @@ import { AuditService } from '../audit/audit.service'
 import { NotificationsService } from '../notifications/notifications.service'
 import { MfaService } from './mfa.service'
 import { type SessionMeta, TokenService } from './token.service'
+
+export { failureAddress }
 
 export interface PublicUser {
   id: string
@@ -233,14 +236,19 @@ export class AccountService {
       user = (await this.prisma.client.user.findUnique({ where: { tenantId_login: { tenantId, login } }, include: USER_INCLUDE })) ?? user
     }
     // The failure counter follows the account — its login and its phone share one lock — and is counted before the
-    // password is checked: attempts sent at once cannot all slip under the limit (security review 10.11 №3).
-    const key = user ? this.failureKey(tenantId, user.id) : `login:fail:${tenantId}:${phoneParsed.ok ? `phone:${phoneParsed.e164}` : login}`
+    // password is checked: attempts sent at once cannot all slip under the limit (security review 10.11 №3). It is
+    // kept per address (16.12 №2): wrong passwords from someone else's address never lock the owner out of the account.
+    const key = user ? this.failureKey(tenantId, user.id, meta.ip) : `login:fail:${tenantId}:${phoneParsed.ok ? `phone:${phoneParsed.e164}` : login}:ip:${failureAddress(meta.ip)}`
     await this.countAttempt(key)
 
     // Verify against a dummy hash when the login is unknown so response time does not reveal which logins exist.
+    // Guessing one account from many addresses (16.12 №2): past the ceiling each attempt is slowed down, never refused.
+    const accountKey = user ? this.accountFailureKey(tenantId, user.id) : null
+    if (accountKey && (await this.readCount(accountKey)) >= this.env.LOGIN_ACCOUNT_SLOW_AFTER) await sleep(this.env.LOGIN_ACCOUNT_DELAY_MS)
     let ok = false
     if (user?.passwordHash) ok = await argon2.verify(user.passwordHash, input.password)
     else await argon2.verify(await this.dummyHash, input.password)
+    if (user && accountKey && !ok) await this.countAccountFailure(tenantId, user.id, accountKey)
     if (!user || !ok) throw AppError.unauthorized('Invalid login or password', 'invalid_credentials')
     // Do not reveal that the password was correct for a disabled account: answer exactly as for a wrong password (Ж15).
     if (!user.isActive) throw AppError.unauthorized('Invalid login or password', 'invalid_credentials')
@@ -383,7 +391,7 @@ export class AccountService {
     if (!row.passwordHash) throw AppError.invalid('no_password', 'This account signs in without a password')
     // Guessing the current password here counts against the same lock as the sign-in (re-check 11.11 №91): past
     // LOGIN_MAX_FAILURES wrong ones both answer 429 until the lock ends.
-    const failures = this.failureKey(row.tenantId, row.id)
+    const failures = this.failureKey(row.tenantId, row.id, meta.ip)
     await this.countAttempt(failures)
     if (!(await argon2.verify(row.passwordHash, input.currentPassword))) throw AppError.invalid('wrong_password', 'The current password is wrong')
     await this.clearFailures(failures)
@@ -467,9 +475,31 @@ export class AccountService {
 
   // ── counters shared across replicas through Redis; per process when REDIS_MODE=off ──
   /** One more in a window of `seconds` that starts with the first: the count so far and the seconds the window has left. */
+  /** Wrong passwords for one account from every address; one audit event when it crosses the ceiling. */
+  private async countAccountFailure(tenantId: string, userId: string, key: string) {
+    const { count } = await this.bump(key, this.env.LOGIN_ACCOUNT_WINDOW_SECONDS).catch(() => ({ count: 0 }))
+    if (count !== this.env.LOGIN_ACCOUNT_SLOW_AFTER) return
+    await this.audit.record({ tenantId, action: 'auth.login.account_slowed', entityType: 'User', entityId: userId, after: { failures: count, windowSeconds: this.env.LOGIN_ACCOUNT_WINDOW_SECONDS, delayMs: this.env.LOGIN_ACCOUNT_DELAY_MS } }).catch(() => undefined)
+  }
+
+  /** The current value of a counter (0 when absent or when Redis does not answer). */
+  private async readCount(key: string): Promise<number> {
+    if (this.redis.off) {
+      const rec = this.memoryFailures.get(key)
+      return rec && rec.expires > Date.now() ? rec.count : 0
+    }
+    return Number(await this.redis.cache.get(key).catch(() => null)) || 0
+  }
+
+  private accountFailureKey(tenantId: string, userId: string): string {
+    return `login:fail:${tenantId}:user:${userId}:all`
+  }
+
   private async bump(key: string, seconds: number): Promise<{ count: number; ttl: number }> {
     if (this.redis.off) {
       const now = Date.now()
+      // Expired counters are dropped so the in-memory map does not grow without end (REDIS_MODE=off only).
+      if (this.memoryFailures.size > 10_000) for (const [k, v] of this.memoryFailures) if (v.expires <= now) this.memoryFailures.delete(k)
       const rec = this.memoryFailures.get(key)
       const cur = rec && rec.expires > now ? rec : { count: 0, expires: now + seconds * 1000 }
       cur.count += 1
@@ -508,9 +538,13 @@ export class AccountService {
     }
   }
 
-  /** The failure counter of one account: the sign-in and «Сменить пароль» share it. */
-  private failureKey(tenantId: string, userId: string): string {
-    return `login:fail:${tenantId}:user:${userId}`
+  /**
+   * The failure counter of one account from one address: the sign-in and «Сменить пароль» share it. Per address, not
+   * per account (16.12 №2): a global lock let anyone keep the owner or a finance admin out by guessing every 15 minutes.
+   * Guessing from many addresses is held by RATE_LIMIT_LOGIN_PER_IP_MINUTE and this limit on each of them.
+   */
+  private failureKey(tenantId: string, userId: string, ip: string | undefined): string {
+    return `login:fail:${tenantId}:user:${userId}:ip:${failureAddress(ip)}`
   }
 
   private async clearFailures(key: string) {
@@ -518,3 +552,5 @@ export class AccountService {
     await this.redis.cache.del(key).catch(() => undefined)
   }
 }
+
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms))

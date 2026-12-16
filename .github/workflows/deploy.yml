@@ -40,10 +40,9 @@ concurrency:
   group: release
   cancel-in-progress: false
 
+# Each job states its own token rights (security review 16.12 №12): only the build pushes images, the roll-out only pulls.
 permissions:
   contents: read
-  packages: write
-  actions: read # read CI run status to gate the release on a green build
 
 env:
   REGISTRY: ghcr.io
@@ -108,21 +107,24 @@ jobs:
     if: ${{ !inputs.files_only }}
     runs-on: ubuntu-latest
     timeout-minutes: 40
+    permissions:
+      contents: read
+      packages: write
     outputs:
       api_digest: ${{ steps.api.outputs.digest }}
       migrator_digest: ${{ steps.migrator.outputs.digest }}
       web_digest: ${{ steps.web.outputs.digest }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: docker/setup-buildx-action@v3
-      - uses: docker/login-action@v3
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: docker/setup-buildx-action@8d2750c68a42422c14e847fe6c8ac0403b4cbd6f # v3.12.0
+      - uses: docker/login-action@c94ce9fb468520275223c153574b00df6fe4bcc9 # v3.7.0
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
       - name: API image
         id: api
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/api/Dockerfile
@@ -135,7 +137,7 @@ jobs:
           cache-to: type=registry,ref=${{ env.IMAGE_API }}:buildcache,mode=max,image-manifest=true,oci-mediatypes=true,ignore-error=true
       - name: Migrator image
         id: migrator
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/api/Dockerfile
@@ -145,7 +147,7 @@ jobs:
           cache-from: type=registry,ref=${{ env.IMAGE_API }}:buildcache
       - name: Web image
         id: web
-        uses: docker/build-push-action@v6
+        uses: docker/build-push-action@10e90e3645eae34f1e60eeb005ba3a3d33f178e8 # v6.19.2
         with:
           context: .
           file: apps/web/Dockerfile
@@ -170,13 +172,17 @@ jobs:
     # Settings → Environments → production, and move DEPLOY_SSH_KEY / DEPLOY_KNOWN_HOSTS / WEB_HOST / ADMIN_HOST into it.
     environment: production
     timeout-minutes: 30
+    # The machines pull the images with this job's token: reading the packages is enough.
+    permissions:
+      contents: read
+      packages: read
     env:
       FILES_ONLY: ${{ inputs.files_only }}
       API_DIGEST: ${{ needs.build-push.outputs.api_digest }}
       MIGRATOR_DIGEST: ${{ needs.build-push.outputs.migrator_digest }}
       WEB_DIGEST: ${{ needs.build-push.outputs.web_digest }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
       - name: SSH access (host keys pinned, admin through web)
         env:
@@ -248,7 +254,6 @@ jobs:
           sed -i "s#^API_IMAGE=.*#API_IMAGE=$API_REF#; s#^API_IMAGE_MIGRATOR=.*#API_IMAGE_MIGRATOR=$MIGRATOR_REF#; s#^WEB_IMAGE=.*#WEB_IMAGE=$WEB_REF#" .env
           NO_BACKUP='$NO_BACKUP' IMPORT_ONLINE_COURSES='$IMPORT_ONLINE_COURSES' sh '$DEPLOY_PATH/infra/uzcloud/deploy.sh' admin
           EOF
-          ssh admin "docker logout ghcr.io >/dev/null"
 
       - name: Roll out ilmora-web
         if: ${{ !inputs.files_only }}
@@ -266,7 +271,14 @@ jobs:
           sed -i "s#^API_IMAGE=.*#API_IMAGE=$API_REF#; s#^WEB_IMAGE=.*#WEB_IMAGE=$WEB_REF#" .env
           sh '$DEPLOY_PATH/infra/uzcloud/deploy.sh' web
           EOF
-          ssh web "docker logout ghcr.io >/dev/null"
+
+      # The registry login is removed from both machines even when a roll-out step failed (security review 16.12 №12).
+      - name: Log out of the registry on the machines
+        if: ${{ always() && !inputs.files_only }}
+        run: |
+          for host in admin web; do
+            ssh "$host" "docker logout ghcr.io >/dev/null" && echo "$host: logged out" || echo "::warning::$host: docker logout failed"
+          done
 
       - name: Checks from outside
         if: ${{ !inputs.files_only }}

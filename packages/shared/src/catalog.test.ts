@@ -103,6 +103,10 @@ describe('external learning links', () => {
   it('accepts plain https links only', () => {
     expect(isSafeExternalUrl('https://www.freecodecamp.org/learn/')).toBe(true)
     expect(isSafeExternalUrl('https://cs50.harvard.edu/python/')).toBe(true)
+    // An internationalized top level in punycode (.рф, .укр): 16.12 review.
+    expect(isSafeExternalUrl('https://xn--80aswg.xn--p1ai/kurs')).toBe(true)
+    expect(isSafeExternalUrl('https://example.xn--j1amh')).toBe(true)
+    for (const bad of ['https://1.2.3.xn--', 'https://example.xn-', 'https://xn--p1ai']) expect(isSafeExternalUrl(bad), bad).toBe(false)
     for (const bad of ['http://example.com', 'javascript:alert(1)', 'data:text/html,x', 'ftp://example.com', 'https://user:pw@example.com', 'https://localhost', '//example.com', 'example.com', '', null, undefined, `https://example.com/${'a'.repeat(500)}`]) {
       expect(isSafeExternalUrl(bad as string)).toBe(false)
     }

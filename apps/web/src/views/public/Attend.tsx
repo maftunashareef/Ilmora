@@ -10,7 +10,8 @@ import { Link } from '../../lib/router'
 import { useNavigate, useParams, useSearchParams } from '../../lib/routerHooks'
 import { type CheckInOutcome, useStore } from '../../store/useStore'
 
-interface LinkInfo { session: { id: string; date: string; startsAt: string; endsAt: string; status: string; attendanceOpen: boolean }; courseTitle: Record<string, string>; groupName: string }
+/** GET /attendance/links/:id, public: only what this page shows (security review 16.12 №11). */
+interface LinkInfo { session: { id: string; date: string; startsAt: string; endsAt: string }; courseTitle: Record<string, string>; groupName: string }
 
 /**
  * Opened from a session QR code: /attend/:sessionId?t=<token>. The token leaves the address at once and is kept in
