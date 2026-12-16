@@ -18,6 +18,9 @@ const toPreset = (seed: (typeof UNIVERSITY_PACKAGES)[number]): Preset => ({
   admission: { ...seed.admission },
 })
 
+/** The state universities added on 2026-12-14 (see university-packages.ts). */
+const STATE_UNIVERSITIES = ['uni-nuuz', 'uni-uwed', 'uni-tsul', 'uni-tsmu', 'uni-uzswlu', 'uni-tsuos', 'uni-tstu']
+
 describe('researched university packages', () => {
   it('have unique ids, and every package belongs to a listed university', () => {
     const uniIds = UNIVERSITIES.map((u) => u.id)
@@ -175,8 +178,8 @@ describe('the seven universities of the preparation catalogue', () => {
 
   const tracks = ['prep-economics', 'prep-general', 'prep-it', 'prep-law', 'prep-medical']
 
-  it('are all shown on the University Admission page (with CAU, already shown, and the preparation tracks); Narxoz is not', () => {
-    expect(UNIVERSITIES.filter((u) => u.published).map((u) => u.id).sort()).toEqual([...ids, 'uni-cau', ...tracks].sort())
+  it('are all shown on the University Admission page (with CAU, the state universities added on 2026-12-14 and the preparation tracks); Narxoz is not', () => {
+    expect(UNIVERSITIES.filter((u) => u.published).map((u) => u.id).sort()).toEqual([...ids, 'uni-cau', ...STATE_UNIVERSITIES, ...tracks].sort())
     expect(UNIVERSITIES.filter((u) => isPreparationTrack(u)).map((u) => u.id).sort()).toEqual(tracks)
   })
 
@@ -208,5 +211,82 @@ describe('the seven universities of the preparation catalogue', () => {
     expect(served('wiut-bis')).toEqual([])
     const law = UNIVERSITY_PACKAGES.find((p) => p.id === 'uni-wiut-law')!
     expect(law.subjects.map((s) => !!s.optional)).toEqual([false]) // English is its only requirement
+  })
+})
+
+describe('the state universities added on 2026-12-14', () => {
+  const STATE = STATE_UNIVERSITIES
+  const uni = (id: string) => UNIVERSITIES.find((u) => u.id === id)!
+  const packagesOf = (id: string) => UNIVERSITY_PACKAGES.filter((p) => p.universityId === id)
+  const NO_COURSE = ['History', 'Geography', 'Mother tongue and literature', 'Biology', 'Legal sciences', 'Law (', 'French', 'Russian language and literature', 'Uzbek language and literature']
+
+  it('are shown with their name in three languages, a sourced description, an https website and faculties', () => {
+    for (const id of STATE) {
+      const u = uni(id)
+      expect(u, id).toBeDefined()
+      expect(u.published, id).toBe(true)
+      expect(u.country, id).toBe('Uzbekistan')
+      expect(isSafeExternalUrl(u.website), id).toBe(true)
+      for (const lang of LANGS) {
+        expect(u.localName?.[lang].trim(), `${id} localName ${lang}`).toBeTruthy()
+        expect(u.description?.[lang].trim(), `${id} description ${lang}`).toBeTruthy()
+      }
+      expect(u.faculties?.length, id).toBeGreaterThan(0)
+    }
+  })
+
+  it('give every direction the three mandatory subjects of the state test before its two specialised subjects', () => {
+    for (const id of STATE) for (const d of universityDirections(uni(id))) {
+      expect(d.direction.subjects.length, d.direction.id).toBe(3)
+      expect(d.direction.subjects[0].en, d.direction.id).toMatch(/^Mandatory subjects/)
+    }
+  })
+
+  it('give each university packages the site can publish, each pointing at the directions it prepares for', () => {
+    for (const id of STATE) {
+      const packages = packagesOf(id)
+      expect(packages.filter((p) => presetPublishability(toPreset(p), OFFLINE).ok).length, id).toBeGreaterThan(0)
+      for (const p of packages) {
+        expect(p.directionIds?.length, p.id).toBeGreaterThan(0)
+        expect(p.subjects[0].course, p.id).toBe('c-dtm')
+      }
+    }
+  })
+
+  it('calls a pair verified only on a 2026/2027 list the university posts itself; TSMU and TSTU post none, so theirs are to be confirmed', () => {
+    for (const id of STATE) for (const p of packagesOf(id)) {
+      expect(isSafeExternalUrl(p.admission.url), p.id).toBe(true)
+      expect(p.admission.academicYear, p.id).toBe('2026/2027')
+      expect(p.admission.status, p.id).toBe(['uni-tsmu', 'uni-tstu'].includes(id) ? 'needs_review' : 'verified')
+      if (p.admission.status === 'needs_review') expect(p.admission.note, p.id).toMatch(/^To be confirmed/)
+    }
+  })
+
+  it('fits what the site stores: notes up to 600 characters, up to 30 directions per package and per faculty', () => {
+    for (const id of STATE) {
+      for (const f of uni(id).faculties ?? []) expect(f.directions.length, f.id).toBeLessThanOrEqual(30)
+      for (const p of packagesOf(id)) {
+        expect(p.admission.note.length, p.id).toBeLessThanOrEqual(600)
+        expect(p.directionIds?.length ?? 0, p.id).toBeLessThanOrEqual(30)
+      }
+    }
+  })
+
+  it('keeps every package on directions of its own university, each direction in at most one package', () => {
+    for (const id of STATE) {
+      const own = new Set(universityDirections(uni(id)).map((d) => d.direction.id))
+      const seen = new Set<string>()
+      for (const p of packagesOf(id)) for (const d of p.directionIds ?? []) {
+        expect(own.has(d), `${p.id}: ${d}`).toBe(true)
+        expect(seen.has(d), `${p.id}: ${d} twice`).toBe(false)
+        seen.add(d)
+      }
+    }
+  })
+
+  it('leaves subjects without an ILMORA course unmapped instead of inventing one', () => {
+    for (const id of STATE) for (const p of packagesOf(id)) for (const s of p.subjects) {
+      if (NO_COURSE.some((name) => s.label.en.startsWith(name))) expect(s.course, `${p.id}: ${s.label.en}`).toBeNull()
+    }
   })
 })

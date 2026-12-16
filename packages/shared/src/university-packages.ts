@@ -34,7 +34,7 @@ const CHECKED = '2026-10-30'
 const INHA_CHECKED = '2026-11-03'
 
 /** ILMORA offline courses (sample catalog ids) used for the mapping. */
-const COURSE = { math: 'c-algebra', english: 'c-general-english', ielts: 'c-ielts', physics: 'c-physics', chemistry: 'c-chemistry', dtm: 'c-dtm', python: 'c-python' } as const
+const COURSE = { math: 'c-algebra', english: 'c-general-english', ielts: 'c-ielts', physics: 'c-physics', chemistry: 'c-chemistry', dtm: 'c-dtm', python: 'c-python', german: 'c-german' } as const
 
 const SUBJECT = {
   math: l('Matematika', 'Математика', 'Mathematics'),
@@ -155,8 +155,46 @@ const ENGLISH_BY_UNIVERSITY = l('Ingliz tili (IELTS; talab universitetga boğliq
 /** National 2026/2027 subject list (approved by the Ministry with the State Testing Agency), posted by TSUE. */
 const NATIONAL_SUBJECT_LIST = 'https://tsue.uz/media/uploads/2026/06/17/nptqbl.pdf'
 
-// `published`: shown on the University Admission page (INHA, TSUE, TUIT, KIUT, MDIS, Millat Umidi, WIUT and CAU, plus the preparation
-// tracks); the other researched universities, Narxoz included, stay hidden records and their packages drafts.
+// ── State-test universities researched on 2026-12-14 ─────────────────────────────────────────────────────────────────
+// Directions are those the State Testing Agency directory lists for each university (my.uzbmb.uz, one page per university). Their
+// two specialised subjects come from a 2026/2027 list: the university's own page where it has one (UWED, TSUL, UzSWLU), otherwise
+// the national 2026/2027 list of state universities' directions and test subjects (Fanlar majmuasi), which NUUz and TSUOS post on
+// their own sites. TSMU and TSTU post no 2026/2027 list themselves, so their packages are needs_review. Directions admitted by a
+// professional (creative) exam (sport, music, fine art, design, journalism) are left out: ILMORA has no preparation for that exam.
+const STATE_CHECKED = '2026-12-14'
+/** The national 2026/2027 list as NUUz's admission site posts it; TSUOS posts the same file (665,539 bytes). */
+const NUU_SUBJECT_LIST = 'https://qabul.nuu.uz/assets/file/Fanlar%20majmuasi2026-2027.pdf'
+const TSUOS_SUBJECT_LIST = 'https://tsuos.uz/wp-content/uploads/2026/06/2026-2027-fanlar-majmuasi.pdf'
+const stateSource = (url: string, status: AdmissionSource['status'], note: string): AdmissionSource => ({ url, academicYear: '2026/2027', checkedOn: STATE_CHECKED, status, note })
+const GEOGRAPHY = l('Geografiya', 'География', 'Geography')
+const GERMAN = l('Nemis tili', 'Немецкий язык', 'German')
+const FRENCH = l('Fransuz tili', 'Французский язык', 'French')
+const RUSSIAN_LIT = l('Rus tili va adabiyoti', 'Русский язык и литература', 'Russian language and literature')
+const UZBEK_LIT = l('Özbek tili va adabiyoti', 'Узбекский язык и литература', 'Uzbek language and literature')
+const OTHER_DIRECTIONS = l('Boşqa yönalişlar (fakultet saytda körsatilmagan)', 'Другие направления (факультет на сайте не указан)', 'Other directions (faculty not stated on the site)')
+const stateSlug = (en: string) => en.toLowerCase().replace(/[^a-z]+/g, '-').replace(/^-|-$/g, '')
+/** A direction of a state-test university: its Uzbek name as the directory gives it, translated, with the mandatory block before its two specialised subjects. */
+const stateDirection = (prefix: string) => (uz: string, ru: string, en: string, subjects: L[]) => ({ id: `${prefix}-${stateSlug(en)}`, name: l(uz, ru, en), subjects: [STATE_MANDATORY, ...subjects] })
+const nuuzDirection = stateDirection('nuuz')
+const uwedDirection = stateDirection('uwed')
+const tsulDirection = stateDirection('tsul')
+const tsmuDirection = stateDirection('tsmu')
+const uzswluDirection = stateDirection('uzswlu')
+const tsuosDirection = stateDirection('tsuos')
+const tstuDirection = stateDirection('tstu')
+const HISTORY: Subject = { label: SUBJECT.history, course: null }
+const GEOGRAPHY_SUBJECT: Subject = { label: GEOGRAPHY, course: null }
+const MOTHER_TONGUE: Subject = { label: MOTHER_TONGUE_LIT, course: null }
+const ENGLISH: Subject = { label: SUBJECT.english, course: COURSE.english }
+const GERMAN_SUBJECT: Subject = { label: GERMAN, course: COURSE.german }
+const RUSSIAN_LIT_SUBJECT: Subject = { label: RUSSIAN_LIT, course: null }
+const UZBEK_LIT_SUBJECT: Subject = { label: UZBEK_LIT, course: null }
+const LEGAL_SUBJECT: Subject = { label: SUBJECT.legal, course: null }
+const TSUL_LAW_SUBJECT: Subject = { label: TSUL_LAW, course: null }
+
+// `published`: shown on the University Admission page (INHA, TSUE, TUIT, KIUT, MDIS, Millat Umidi, WIUT, CAU and the state universities
+// added on 2026-12-14, plus the preparation tracks); the other researched universities, Narxoz included, stay hidden records and their
+// packages drafts.
 export const UNIVERSITIES: University[] = [
   {
     id: 'uni-inha', name: 'Inha University in Tashkent', shortName: 'INHA', city: 'Tashkent', country: 'Uzbekistan', website: 'https://inha.uz', logoUrl: '/universities/uni-inha.svg', published: true,
@@ -234,7 +272,6 @@ export const UNIVERSITIES: University[] = [
       ].map((name, i) => ({ id: `mdis-teesside-${i + 1}`, name: official(name), subjects: [] })) },
     ],
   },
-  { id: 'uni-uwed', name: 'University of World Economy and Diplomacy', shortName: 'UWED', city: 'Tashkent', website: 'https://uwed.uz' },
   { id: 'uni-webster', name: 'Webster University in Tashkent', shortName: 'Webster', city: 'Tashkent', website: 'https://www.webstertashkent.uz' },
   {
     id: 'uni-kiut', name: 'Kimyo International University in Tashkent', shortName: 'KIUT', city: 'Tashkent', country: 'Uzbekistan', website: 'https://kiut.uz', logoUrl: '/universities/uni-kiut.svg', published: true,
@@ -306,7 +343,6 @@ export const UNIVERSITIES: University[] = [
       { id: 'cau-hospitality', name: official('Hospitality Management & Tourism School'), directions: [cauDirection('B.A. in International Hospitality Management & Tourism', [CAU_ENGLISH_ONLY])] },
     ],
   },
-  { id: 'uni-nuuz', name: 'National University of Uzbekistan named after Mirzo Ulugbek', shortName: 'NUUz', city: 'Tashkent', website: 'https://nuu.uz' },
   // TUIT: its own sites state 2026/2027 admission but no faculties and no subjects per direction (only a 2023/2024 direction list).
   {
     id: 'uni-tuit', name: 'Tashkent University of Information Technologies named after Muhammad al-Khwarizmi', shortName: 'TUIT', city: 'Tashkent', country: 'Uzbekistan', website: 'https://tuit.uz', logoUrl: '/universities/uni-tuit-emblem.png', published: true,
@@ -392,8 +428,316 @@ export const UNIVERSITIES: University[] = [
       ] },
     ],
   },
-  { id: 'uni-tsul', name: 'Tashkent State University of Law', shortName: 'TSUL', city: 'Tashkent', website: 'https://tsul.uz' },
-  { id: 'uni-tsmu', name: 'Tashkent State Medical University', shortName: 'TSMU', city: 'Tashkent', website: 'https://tashmeduni.uz' },
+  {
+    id: 'uni-nuuz', name: 'National University of Uzbekistan named after Mirzo Ulugbek', shortName: 'NUUz', city: 'Tashkent', country: 'Uzbekistan', website: 'https://nuu.uz', logoUrl: '/universities/uni-nuuz.svg', published: true,
+    localName: l('Mirzo Uluğbek nomidagi Özbekiston Milliy universiteti', 'Национальный Университет Узбекистана имени Мирзо Улугбека', 'National University of Uzbekistan named after Mirzo Ulugbek'),
+    description: l('1918-yilda Toşkentda Turkiston xalq universiteti sifatida taşkil etilgan; 1961-yildan Toşkent davlat universiteti, 1995-yilda unga Mirzo Uluğbek nomi berilgan va 2000-yil 28-yanvardagi PF-2532-son Farmon bilan Özbekiston Milliy universiteti maqomini olgan.',
+      'Основан в 1918 году в Ташкенте как Туркестанский народный университет; с 1961 года — Ташкентский государственный университет, в 1995 году ему присвоено имя Мирзо Улугбека, а указом № УП-2532 от 28 января 2000 года — статус Национального университета Узбекистана.',
+      'Founded in Tashkent in 1918 as the Turkestan People’s University; Tashkent State University from 1961, named after Mirzo Ulugbek in 1995 and given the status of the National University of Uzbekistan by Decree PF-2532 of 28 January 2000.'), // https://nuu.uz/universitet/universitet-tarixi/
+    // Faculties as nuu.uz’s faculty pages list their bachelor programmes; directions from the State Testing Agency directory for NUUz
+    // (my.uzbmb.uz, 314), specialised subjects from the national 2026/2027 list NUUz posts. Directions no faculty page assigns are
+    // listed separately rather than guessed. Sport and journalism directions (creative exam) are left out.
+    faculties: [
+      { id: 'nuuz-mathematics', name: l('Matematika fakulteti', 'Факультет математики', 'Faculty of Mathematics'), directions: [
+        nuuzDirection('Mexanika va matematik modellaştiriş', 'Механика и математическое моделирование', 'Mechanics and Mathematical Modelling', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Matematika', 'Математика', 'Mathematics', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'nuuz-applied-mathematics', name: l('Amaliy matematika va intellektual texnologiyalar fakulteti', 'Факультет прикладной математики и интеллектуальных технологий', 'Faculty of Applied Mathematics and Intelligent Technologies'), directions: [
+        nuuzDirection('Sun’iy intellekt', 'Искусственный интеллект', 'Artificial Intelligence', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Axborot xavfsizligi', 'Информационная безопасность', 'Information Security', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Axborot tizimlari va texnologiyalari', 'Информационные системы и технологии', 'Information Systems and Technologies', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Amaliy matematika', 'Прикладная математика', 'Applied Mathematics', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'nuuz-physics', name: l('Fizika fakulteti', 'Физический факультет', 'Faculty of Physics'), directions: [
+        nuuzDirection('Fizika', 'Физика', 'Physics', [SUBJECT.physics, SUBJECT.math]),
+        nuuzDirection('Astronomiya', 'Астрономия', 'Astronomy', [SUBJECT.physics, SUBJECT.math]),
+      ] },
+      { id: 'nuuz-chemistry', name: l('Kimyo fakulteti', 'Химический факультет', 'Faculty of Chemistry'), directions: [
+        nuuzDirection('Kimyo', 'Химия', 'Chemistry', [SUBJECT.chemistry, SUBJECT.math]),
+      ] },
+      { id: 'nuuz-biology', name: l('Biologiya va ekologiya fakulteti', 'Факультет биологии и экологии', 'Faculty of Biology and Ecology'), directions: [
+        nuuzDirection('Biologiya', 'Биология', 'Biology', [SUBJECT.biology, SUBJECT.chemistry]),
+        nuuzDirection('Biotexnologiya', 'Биотехнология', 'Biotechnology', [SUBJECT.biology, SUBJECT.chemistry]),
+      ] },
+      { id: 'nuuz-geology', name: l('Geologiya va muhandislik geologiyasi fakulteti', 'Факультет геологии и инженерной геологии', 'Faculty of Geology and Engineering Geology'), directions: [
+        nuuzDirection('Geologiya', 'Геология', 'Geology', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'nuuz-geography', name: l('Geografiya va geoaxborot tizimlari fakulteti', 'Факультет географии и геоинформационных систем', 'Faculty of Geography and Geoinformation Systems'), directions: [
+        nuuzDirection('Geografiya', 'География', 'Geography', [GEOGRAPHY, SUBJECT.math]),
+      ] },
+      { id: 'nuuz-economics', name: l('Iqtisodiyot fakulteti', 'Экономический факультет', 'Faculty of Economics'), directions: [
+        nuuzDirection('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        nuuzDirection('Menejment', 'Менеджмент', 'Management', [SUBJECT.math, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'nuuz-history', name: l('Tarix fakulteti', 'Исторический факультет', 'Faculty of History'), directions: [
+        nuuzDirection('Tarix', 'История', 'History', [SUBJECT.history, GEOGRAPHY]),
+        nuuzDirection('Arxeologiya', 'Археология', 'Archaeology', [SUBJECT.history, GEOGRAPHY]),
+        nuuzDirection('Arxivşunoslik', 'Архивоведение', 'Archival Studies', [SUBJECT.history, SUBJECT.math]),
+        nuuzDirection('Antropologiya va etnologiya', 'Антропология и этнология', 'Anthropology and Ethnology', [SUBJECT.history, GEOGRAPHY]),
+      ] },
+      { id: 'nuuz-social-studies', name: l('Ijtimoiy fanlar fakulteti', 'Факультет социальных исследований', 'Faculty of Social Studies'), directions: [
+        nuuzDirection('Milliy ğoya, ma’naviyat asoslari va huquq ta’limi', 'Национальная идея, основы духовности и правовое образование', 'National Idea, Foundations of Spirituality and Legal Education', [SUBJECT.history, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Ijtimoiy iş', 'Социальная работа', 'Social Work', [SUBJECT.biology, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Siyosatşunoslik', 'Политология', 'Political Science', [SUBJECT.history, FOREIGN_LANGUAGE]),
+        nuuzDirection('Sotsiologiya', 'Социология', 'Sociology', [SUBJECT.math, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence', [SUBJECT.legal, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'nuuz-foreign-philology', name: l('Xorijiy filologiya fakulteti', 'Факультет иностранной филологии', 'Faculty of Foreign Philology'), directions: [
+        nuuzDirection('Tarjima nazariyasi va amaliyoti: ingliz tili', 'Теория и практика перевода: английский язык', 'Translation Theory and Practice: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'nuuz-other', name: OTHER_DIRECTIONS, directions: [
+        nuuzDirection('Agrokimyo va tuproqşunoslik', 'Агрохимия и почвоведение', 'Agrochemistry and Soil Science', [SUBJECT.biology, SUBJECT.chemistry]),
+        nuuzDirection('Bank işi', 'Банковское дело', 'Banking', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        nuuzDirection('Ekologiya va atrof-muhit muhofazasi', 'Экология и охрана окружающей среды', 'Ecology and Environmental Protection', [SUBJECT.chemistry, SUBJECT.biology]),
+        nuuzDirection('Falsafa', 'Философия', 'Philosophy', [SUBJECT.history, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Filologiya va tillarni öqitiş: fransuz tili', 'Филология и преподавание языков: французский язык', 'Philology and Language Teaching: French', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Filologiya va tillarni öqitiş: ingliz tili', 'Филология и преподавание языков: английский язык', 'Philology and Language Teaching: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Filologiya va tillarni öqitiş: nemis tili', 'Филология и преподавание языков: немецкий язык', 'Philology and Language Teaching: German', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Filologiya va tillarni öqitiş: özbek tili', 'Филология и преподавание языков: узбекский язык', 'Philology and Language Teaching: Uzbek', [UZBEK_LIT, FOREIGN_LANGUAGE]),
+        nuuzDirection('Filologiya va tillarni öqitiş: rus tili', 'Филология и преподавание языков: русский язык', 'Philology and Language Teaching: Russian', [RUSSIAN_LIT, FOREIGN_LANGUAGE]),
+        nuuzDirection('Geodeziya va geoinformatika', 'Геодезия и геоинформатика', 'Geodesy and Geoinformatics', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Gidrologiya', 'Гидрология', 'Hydrology', [SUBJECT.math, GEOGRAPHY]),
+        nuuzDirection('Hayot faoliyati xavfsizligi', 'Безопасность жизнедеятельности', 'Life Safety', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Iqtisodiyot', 'Экономика', 'Economics', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        nuuzDirection('Kadastr', 'Кадастр', 'Cadastre', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Kartografiya va masofadan zondlaş', 'Картография и дистанционное зондирование', 'Cartography and Remote Sensing', [SUBJECT.math, GEOGRAPHY]),
+        nuuzDirection('Kiberxavfsizlik injiniringi', 'Инженерия кибербезопасности', 'Cybersecurity Engineering', [SUBJECT.math, SUBJECT.physics]),
+        nuuzDirection('Kimyo muhandisligi', 'Химическая инженерия', 'Chemical Engineering', [SUBJECT.chemistry, SUBJECT.math]),
+        nuuzDirection('Meteorologiya va iqlimşunoslik', 'Метеорология и климатология', 'Meteorology and Climatology', [SUBJECT.math, GEOGRAPHY]),
+        nuuzDirection('Moliya va moliyaviy texnologiyalar', 'Финансы и финансовые технологии', 'Finance and Financial Technologies', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        nuuzDirection('Psixologiya', 'Психология', 'Psychology', [SUBJECT.biology, MOTHER_TONGUE_LIT]),
+        nuuzDirection('Seysmologiya va seysmometriya', 'Сейсмология и сейсмометрия', 'Seismology and Seismometry', [SUBJECT.math, GEOGRAPHY]),
+        nuuzDirection('Soliqlar va soliqqa tortiş', 'Налоги и налогообложение', 'Taxes and Taxation', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        nuuzDirection('Xorijiy til va adabiyoti: ingliz tili', 'Иностранный язык и литература: английский язык', 'Foreign Language and Literature: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-uwed', name: 'University of World Economy and Diplomacy', shortName: 'UWED', city: 'Tashkent', country: 'Uzbekistan', website: 'https://www.uwed.uz', logoUrl: '/universities/uni-uwed.png', logoOnDark: true, published: true,
+    localName: l('Jahon iqtisodiyoti va diplomatiya universiteti', 'Университет мировой экономики и дипломатии', 'The University of World Economy and Diplomacy'),
+    description: l('1992-yil 23-sentabrda Prezidentning PF-474-son Farmoni bilan taşkil etilgan va Taşqi işlar vazirligi tizimida faoliyat yuritadi; xalqaro munosabatlar, diplomatiya, huquq va iqtisodiyot sohalariga ixtisoslaşgan.',
+      'Создан 23 сентября 1992 года указом Президента № УП-474 и работает в системе Министерства иностранных дел; специализируется на международных отношениях, дипломатии, праве и экономике.',
+      'Established on 23 September 1992 by Presidential Decree PF-474 and operating under the Ministry of Foreign Affairs; it specialises in international relations, diplomacy, law and economics.'), // https://www.uwed.uz/pages/about-1
+    // Faculties from www.uwed.uz/faculties/4, /5 and /6; directions and their two specialised subjects from UWED’s own 2026/2027
+    // bachelor page (www.uwed.uz/admission/bachelor, re-read 2026-12-14), which match the national 2026/2027 list.
+    faculties: [
+      { id: 'uwed-international-relations', name: l('Xalqaro munosabatlar fakulteti', 'Факультет международных отношений', 'Faculty of International Relations'), directions: [
+        uwedDirection('Xalqaro munosabatlar', 'Международные отношения', 'International Relations', [SUBJECT.history, FOREIGN_LANGUAGE]),
+        uwedDirection('Siyosatşunoslik', 'Политология', 'Political Science', [SUBJECT.history, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'uwed-international-economics', name: l('Xalqaro iqtisodiyot va menejment fakulteti', 'Факультет международной экономики и менеджмента', 'Faculty of International Economics and Management'), directions: [
+        uwedDirection('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations', [SUBJECT.math, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'uwed-international-law', name: l('Xalqaro huquq fakulteti', 'Факультет международного права', 'Faculty of International Law'), directions: [
+        uwedDirection('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence', [SUBJECT.legal, FOREIGN_LANGUAGE]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-tsul', name: 'Tashkent State University of Law', shortName: 'TSUL', city: 'Tashkent', country: 'Uzbekistan', website: 'https://tsul.uz', logoUrl: '/universities/uni-tsul.png', published: true,
+    localName: l('Toşkent davlat yuridik universiteti', 'Ташкентский государственный юридический университет', 'Tashkent State University of Law'),
+    description: l('Ildizlari 1918-yilda taşkil etilgan Turkiston xalq universitetining huquq bölimiga borib taqaladi; 1990-yilda Toşkent davlat yuridik instituti taşkil etilgan va 2013-yil 28-iyundagi PQ-1990-son qaror bilan universitetga aylantirilgan.',
+      'Корни университета — в правовом отделении Туркестанского народного университета, основанного в 1918 году; в 1990 году создан Ташкентский государственный юридический институт, преобразованный в университет постановлением № ПП-1990 от 28 июня 2013 года.',
+      'Its roots go back to the law department of the Turkestan People’s University, founded in 1918; the Tashkent State Law Institute was set up in 1990 and became a university by Resolution PQ-1990 of 28 June 2013.'), // https://tsul.uz/uz/general-page/universitet-haqida
+    // Faculties from tsul.uz/uz/all-faculties: Jurisprudence is taught at three of them (its programme page), State and Public
+    // Administration at the Interdisciplinary faculty. International Law and Comparative Law and Digital Law, taught in English from
+    // 2026/2027, are admitted by an IQ test and a B2 certificate (decree PF-232), not by the two-subject test, so they are not listed.
+    faculties: [
+      { id: 'tsul-law', name: l('Ommaviy huquq, Biznes huquqi va sud himoyasi, Jinoiy odil sudlov fakultetlari', 'Факультеты публичного права, бизнес-права и судебной защиты, уголовного правосудия', 'Faculties of Public Law, Business Law and Judicial Protection, and Criminal Justice'), directions: [
+        tsulDirection('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence', [TSUL_LAW, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'tsul-interdisciplinary', name: l('Huquqni sohalararo örganiş fakulteti', 'Факультет междисциплинарного изучения права', 'Faculty of Interdisciplinary Legal Studies'), directions: [
+        tsulDirection('Davlat va jamiyat boşqaruvi', 'Государственное и общественное управление', 'State and Public Administration', [SUBJECT.history, FOREIGN_LANGUAGE]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-tsmu', name: 'Tashkent State Medical University', shortName: 'TSMU', city: 'Tashkent', country: 'Uzbekistan', website: 'https://tashmeduni.uz', logoUrl: '/universities/uni-tsmu.png', published: true,
+    localName: l('Toşkent davlat tibbiyot universiteti', 'Ташкентский государственный медицинский университет', 'Tashkent State Medical University'),
+    description: l('2025-yil 22-aprelda Prezidentning PQ-149-son qarori bilan Toşkent tibbiyot akademiyasi, Toşkent pediatriya tibbiyot instituti va Toşkent davlat stomatologiya instituti negizida taşkil etilgan. Tarixi 1919-yilda oçilgan tibbiyot fakultetidan boşlanadi.',
+      'Создан 22 апреля 2025 года постановлением Президента № ПП-149 на базе Ташкентской медицинской академии, Ташкентского педиатрического медицинского института и Ташкентского государственного стоматологического института. Его история начинается с медицинского факультета, открытого в 1919 году.',
+      'Established on 22 April 2025 by Presidential Resolution PQ-149 on the basis of the Tashkent Medical Academy, the Tashkent Pediatric Medical Institute and the Tashkent State Dental Institute. Its history goes back to the medical faculty opened in 1919.'), // https://tashmeduni.uz/universitet/history/ ; https://lex.uz/uz/docs/-7491792
+    // TSMU teaches most directions in several of its 12 faculties (tashmeduni.uz/faoliyat/talim/bakalavriat), so they are grouped
+    // by field here, not presented as faculties. Directions from the State Testing Agency directory for TSMU (my.uzbmb.uz, 444);
+    // specialised subjects from the national 2026/2027 list. Special Pedagogy: Sign Language Interpreting (creative exam) is left out.
+    faculties: [
+      { id: 'tsmu-medicine', name: l('Tibbiyot yönalişlari', 'Направления: медицина', 'Medicine directions'), directions: [
+        tsmuDirection('Davolaş işi', 'Лечебное дело', 'General Medicine', [SUBJECT.biology, SUBJECT.chemistry]),
+        tsmuDirection('Pediatriya işi', 'Педиатрическое дело', 'Pediatrics', [SUBJECT.biology, SUBJECT.chemistry]),
+        tsmuDirection('Stomatologiya', 'Стоматология', 'Dentistry', [SUBJECT.biology, SUBJECT.chemistry]),
+        tsmuDirection('Oliy hamşiralik işi', 'Высшее сестринское дело', 'Higher Nursing', [SUBJECT.biology, SUBJECT.chemistry]),
+        tsmuDirection('Fundamental tibbiyot', 'Фундаментальная медицина', 'Fundamental Medicine', [SUBJECT.chemistry, SUBJECT.biology]),
+        tsmuDirection('Tibbiy profilaktika işi', 'Медико-профилактическое дело', 'Preventive Medicine', [SUBJECT.chemistry, SUBJECT.biology]),
+      ] },
+      { id: 'tsmu-pharmacy-chemistry', name: l('Farmatsiya, kimyo va ekologiya yönalişlari', 'Направления: фармация, химия и экология', 'Pharmacy, chemistry and ecology directions'), directions: [
+        tsmuDirection('Farmatsiya', 'Фармация', 'Pharmacy', [SUBJECT.chemistry, SUBJECT.biology]),
+        tsmuDirection('Kimyo', 'Химия', 'Chemistry', [SUBJECT.chemistry, SUBJECT.math]),
+        tsmuDirection('Ekologiya va atrof-muhit muhofazasi', 'Экология и охрана окружающей среды', 'Ecology and Environmental Protection', [SUBJECT.chemistry, SUBJECT.biology]),
+      ] },
+      { id: 'tsmu-engineering-management', name: l('Biotibbiyot muhandisligi va menejment yönalişlari', 'Направления: биомедицинская инженерия и менеджмент', 'Biomedical engineering and management directions'), directions: [
+        tsmuDirection('Biotibbiyot muhandisligi', 'Биомедицинская инженерия', 'Biomedical Engineering', [SUBJECT.physics, SUBJECT.math]),
+        tsmuDirection('Menejment', 'Менеджмент', 'Management', [SUBJECT.math, FOREIGN_LANGUAGE]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-uzswlu', name: 'Uzbekistan State World Languages University', shortName: 'UzSWLU', city: 'Tashkent', country: 'Uzbekistan', website: 'https://uzswlu.uz', logoUrl: '/universities/uni-uzswlu.png', published: true,
+    localName: l('Özbekiston davlat jahon tillari universiteti', 'Узбекский государственный университет мировых языков', 'Uzbekistan State World Languages University'),
+    description: l('Tarixi Toşkent çet tillari pedagogika institutidan boşlanadi; 1992-yil 12-maydagi Prezidentning PF-401-son Farmoni bilan Respublika rus tili va adabiyoti instituti bilan birlaştirilib, universitet maqomini olgan.',
+      'Ведёт историю от Ташкентского педагогического института иностранных языков; указом Президента № УП-401 от 12 мая 1992 года, после объединения с Республиканским институтом русского языка и литературы, получил статус университета.',
+      'It traces its history to the Tashkent Pedagogical Institute of Foreign Languages and became a university by Presidential Decree PF-401 of 12 May 1992, through a merger with the Republican Institute of Russian Language and Literature.'), // https://uzswlu.uz/universitet-haqida
+    // Faculties as uzswlu.uz’s faculty pages list their bachelor directions; directions and their two specialised subjects from
+    // UzSWLU’s own 2026/2027 list (uzswlu.uz/qabul-fanlari), which names the same directions as the State Testing Agency directory.
+    // Directions no faculty page assigns are listed separately. Journalism and Public Relations (creative exam) are left out.
+    faculties: [
+      { id: 'uzswlu-english', name: l('Ingliz tili №1 va №2 fakultetlari', 'Первый и второй факультеты английского языка', 'The First and Second English Faculties'), directions: [
+        uzswluDirection('Xorijiy til va adabiyoti: ingliz tili', 'Иностранный язык и литература: английский язык', 'Foreign Language and Literature: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'uzswlu-romano-germanic', name: l('Roman-german filologiyasi fakulteti', 'Факультет романо-германской филологии', 'Romano-Germanic Philology Faculty'), directions: [
+        uzswluDirection('Filologiya va tillarni öqitiş: fransuz tili', 'Филология и преподавание языков: французский язык', 'Philology and Language Teaching: French', [FRENCH, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: nemis tili', 'Филология и преподавание языков: немецкий язык', 'Philology and Language Teaching: German', [GERMAN, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: ispan tili', 'Филология и преподавание языков: испанский язык', 'Philology and Language Teaching: Spanish', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'uzswlu-russian', name: l('Rus filologiyasi fakulteti', 'Факультет русской филологии', 'Russian Philology Faculty'), directions: [
+        uzswluDirection('Filologiya va tillarni öqitiş: rus tili', 'Филология и преподавание языков: русский язык', 'Philology and Language Teaching: Russian', [RUSSIAN_LIT, FOREIGN_LANGUAGE]),
+        uzswluDirection('Ona tili va adabiyoti: rus tili', 'Родной язык и литература: русский язык', 'Native Language and Literature: Russian', [RUSSIAN_LIT, SUBJECT.history]),
+      ] },
+      { id: 'uzswlu-translation', name: l('Tarjimonlik fakulteti', 'Переводческий факультет', 'Translation Faculty'), directions: [
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: ingliz tili', 'Теория и практика перевода: английский язык', 'Translation Theory and Practice: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: fransuz tili', 'Теория и практика перевода: французский язык', 'Translation Theory and Practice: French', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: nemis tili', 'Теория и практика перевода: немецкий язык', 'Translation Theory and Practice: German', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: italyan tili', 'Теория и практика перевода: итальянский язык', 'Translation Theory and Practice: Italian', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: arab tili', 'Теория и практика перевода: арабский язык', 'Translation Theory and Practice: Arabic', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: turk tili', 'Теория и практика перевода: турецкий язык', 'Translation Theory and Practice: Turkish', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'uzswlu-journalism', name: l('Xalqaro jurnalistika fakulteti', 'Факультет международной журналистики', 'International Journalism Faculty'), directions: [
+        uzswluDirection('Siyosatşunoslik', 'Политология', 'Political Science', [SUBJECT.history, FOREIGN_LANGUAGE]),
+        uzswluDirection('Xalqaro munosabatlar', 'Международные отношения', 'International Relations', [SUBJECT.history, FOREIGN_LANGUAGE]),
+        uzswluDirection('Sotsiologiya', 'Социология', 'Sociology', [SUBJECT.math, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Menejment', 'Менеджмент', 'Management', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        uzswluDirection('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations', [SUBJECT.math, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'uzswlu-other', name: OTHER_DIRECTIONS, directions: [
+        uzswluDirection('Filologiya va tillarni öqitiş: arab tili', 'Филология и преподавание языков: арабский язык', 'Philology and Language Teaching: Arabic', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: ingliz tili', 'Филология и преподавание языков: английский язык', 'Philology and Language Teaching: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: koreys tili', 'Филология и преподавание языков: корейский язык', 'Philology and Language Teaching: Korean', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: turk tili', 'Филология и преподавание языков: турецкий язык', 'Philology and Language Teaching: Turkish', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: xitoy tili', 'Филология и преподавание языков: китайский язык', 'Philology and Language Teaching: Chinese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Filologiya va tillarni öqitiş: yapon tili', 'Филология и преподавание языков: японский язык', 'Philology and Language Teaching: Japanese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Kompyuter lingvistikasi', 'Компьютерная лингвистика', 'Computational Linguistics', [MOTHER_TONGUE_LIT, SUBJECT.math]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: ispan tili', 'Теория и практика перевода: испанский язык', 'Translation Theory and Practice: Spanish', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        uzswluDirection('Tarjima nazariyasi va amaliyoti: xitoy tili', 'Теория и практика перевода: китайский язык', 'Translation Theory and Practice: Chinese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-tsuos', name: 'Tashkent State University of Oriental Studies', shortName: 'TSUOS', city: 'Tashkent', country: 'Uzbekistan', website: 'https://tsuos.uz', logoUrl: '/universities/uni-tsuos.png', published: true,
+    localName: l('Toşkent davlat şarqşunoslik universiteti', 'Ташкентский государственный университет востоковедения', 'Tashkent State University of Oriental Studies'),
+    description: l('Ildizlari 1918-yilda Toşkentda taşkil etilgan Turkiston şarqşunoslik institutiga borib taqaladi; 1991-yil 15-iyulda Toşkent davlat şarqşunoslik instituti, 2020-yil 16-apreldagi PQ-4680-son qaror bilan universitet bölgan.',
+      'Корни — в Туркестанском восточном институте, основанном в Ташкенте в 1918 году; 15 июля 1991 года создан Ташкентский государственный институт востоковедения, ставший университетом по постановлению № ПП-4680 от 16 апреля 2020 года.',
+      'It traces its roots to the Turkestan Oriental Institute founded in Tashkent in 1918; it became the Tashkent State Institute of Oriental Studies on 15 July 1991 and a university under Resolution PQ-4680 of 16 April 2020.'), // https://tsuos.uz/institut-tarixi/
+    // Institutes and faculties as tsuos.uz’s structure pages list their bachelor directions; directions from the State Testing
+    // Agency directory for TSUOS (my.uzbmb.uz, 327), specialised subjects from the national 2026/2027 list TSUOS posts. Directions
+    // no page assigns (Pashto translation among them: the translation school’s language list omits it) are listed separately.
+    faculties: [
+      { id: 'tsuos-oriental-languages', name: l('Şarq xalqlari tillari va adabiyoti instituti', 'Институт языков и литературы народов Востока', 'Institute of Languages and Literature of the Peoples of the East'), directions: [
+        tsuosDirection('Filologiya va tillarni öqitiş: hind tili', 'Филология и преподавание языков: хинди', 'Philology and Language Teaching: Hindi', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: urdu tili', 'Филология и преподавание языков: урду', 'Philology and Language Teaching: Urdu', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: indonez tili', 'Филология и преподавание языков: индонезийский язык', 'Philology and Language Teaching: Indonesian', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: malay tili', 'Филология и преподавание языков: малайский язык', 'Philology and Language Teaching: Malay', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: koreys tili', 'Филология и преподавание языков: корейский язык', 'Philology and Language Teaching: Korean', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Tarjima nazariyasi va amaliyoti: dariy tili', 'Теория и практика перевода: дари', 'Translation Theory and Practice: Dari', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Tarjima nazariyasi va amaliyoti: fors tili', 'Теория и практика перевода: персидский язык', 'Translation Theory and Practice: Persian', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Tarjima nazariyasi va amaliyoti: xitoy tili', 'Теория и практика перевода: китайский язык', 'Translation Theory and Practice: Chinese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'tsuos-civilization', name: l('Şarq sivilizatsiyasi va falsafa fakulteti', 'Факультет восточной цивилизации и философии', 'Faculty of Eastern Civilization and Philosophy'), directions: [
+        tsuosDirection('Falsafa', 'Философия', 'Philosophy', [SUBJECT.history, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Tarix', 'История', 'History', [SUBJECT.history, GEOGRAPHY]),
+      ] },
+      { id: 'tsuos-foreign-policy', name: l('Taşqi siyosat va xalqaro iqtisodiy munosabatlar instituti', 'Институт внешней политики и международных экономических отношений', 'Institute of Foreign Policy and International Economic Relations'), directions: [
+        tsuosDirection('Xalqaro munosabatlar', 'Международные отношения', 'International Relations', [SUBJECT.history, FOREIGN_LANGUAGE]),
+        tsuosDirection('Iqtisodiyot', 'Экономика', 'Economics', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        tsuosDirection('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        tsuosDirection('Turizm va mehmondöstlik', 'Туризм и гостеприимство', 'Tourism and Hospitality', [SUBJECT.history, FOREIGN_LANGUAGE]),
+      ] },
+      { id: 'tsuos-applied-sciences', name: l('Amaliy fanlar fakulteti', 'Факультет прикладных наук', 'Faculty of Applied Sciences'), directions: [
+        tsuosDirection('Xorijiy til va adabiyoti: ingliz tili', 'Иностранный язык и литература: английский язык', 'Foreign Language and Literature: English', [SUBJECT.english, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Psixologiya', 'Психология', 'Psychology', [SUBJECT.biology, MOTHER_TONGUE_LIT]),
+      ] },
+      { id: 'tsuos-other', name: OTHER_DIRECTIONS, directions: [
+        tsuosDirection('Filologiya va tillarni öqitiş: arab tili', 'Филология и преподавание языков: арабский язык', 'Philology and Language Teaching: Arabic', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: fors tili', 'Филология и преподавание языков: персидский язык', 'Philology and Language Teaching: Persian', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: turk tili', 'Филология и преподавание языков: турецкий язык', 'Philology and Language Teaching: Turkish', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: xitoy tili', 'Филология и преподавание языков: китайский язык', 'Philology and Language Teaching: Chinese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Filologiya va tillarni öqitiş: yapon tili', 'Филология и преподавание языков: японский язык', 'Philology and Language Teaching: Japanese', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+        tsuosDirection('Kompyuter lingvistikasi', 'Компьютерная лингвистика', 'Computational Linguistics', [MOTHER_TONGUE_LIT, SUBJECT.math]),
+        tsuosDirection('Tarjima nazariyasi va amaliyoti: puştu tili', 'Теория и практика перевода: пушту', 'Translation Theory and Practice: Pashto', [FOREIGN_LANGUAGE, MOTHER_TONGUE_LIT]),
+      ] },
+    ],
+  },
+  {
+    id: 'uni-tstu', name: 'Tashkent State Technical University named after Islam Karimov', shortName: 'TSTU', city: 'Tashkent', country: 'Uzbekistan', website: 'https://tdtu.uz', logoUrl: '/universities/uni-tstu.svg', logoOnDark: true, published: true,
+    localName: l('Islom Karimov nomidagi Toşkent davlat texnika universiteti', 'Ташкентский государственный технический университет имени Ислама Каримова', 'Tashkent State Technical University named after Islam Karimov'),
+    description: l('1920-yilda Turkiston davlat universiteti qoşida texnika fakulteti sifatida taşkil etilgan; 1991-yilda Toşkent politexnika instituti negizida Toşkent davlat texnika universiteti tuzilgan, 2017-yildan Islom Karimov nomi bilan ataladi.',
+      'Основан в 1920 году как технический факультет Туркестанского государственного университета; в 1991 году на базе Ташкентского политехнического института создан Ташкентский государственный технический университет, с 2017 года носящий имя Ислама Каримова.',
+      'Founded in 1920 as the technical faculty of Turkestan State University; Tashkent State Technical University was established in 1991 on the basis of the Tashkent Polytechnic Institute and has been named after Islam Karimov since 2017.'), // https://tdtu.uz/university/history-university
+    // Faculties as tdtu.uz’s faculty pages list their bachelor directions (Agricultural Mechanisation is written there as
+    // “mexanizatsiyalash” with the same code, 60810100); directions from the State Testing Agency directory for TSTU (my.uzbmb.uz, 315),
+    // specialised subjects from the national 2026/2027 list. Directions no faculty page assigns are listed separately. Industrial
+    // Design (creative exam) is left out.
+    faculties: [
+      { id: 'tstu-energy', name: l('Energetika muhandisligi fakulteti', 'Факультет инженерной энергетики', 'Faculty of Energy Engineering'), directions: [
+        tstuDirection('Energetika muhandisligi', 'Энергетическая инженерия', 'Power Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Elektr muhandisligi', 'Электротехника', 'Electrical Engineering', [SUBJECT.physics, SUBJECT.math]),
+        tstuDirection('Gidroenergetika', 'Гидроэнергетика', 'Hydropower Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Qayta tiklanuvçi energiya manbalari', 'Возобновляемые источники энергии', 'Renewable Energy Sources', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'tstu-electronics', name: l('Elektronika va avtomatika muhandisligi fakulteti', 'Факультет инженерной электроники и автоматики', 'Faculty of Electronics and Automation Engineering'), directions: [
+        tstuDirection('Texnologik jarayonlar va işlab çiqarişni avtomatlaştiriş', 'Автоматизация технологических процессов и производств', 'Automation of Technological Processes and Production', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Mexatronika va robototexnika', 'Мехатроника и робототехника', 'Mechatronics and Robotics', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Elektronika va asbobsozlik', 'Электроника и приборостроение', 'Electronics and Instrument Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Metrologiya va standartlaştiriş', 'Метрология и стандартизация', 'Metrology and Standardisation', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Axborot tizimlari va texnologiyalari', 'Информационные системы и технологии', 'Information Systems and Technologies', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Biotibbiyot muhandisligi', 'Биомедицинская инженерия', 'Biomedical Engineering', [SUBJECT.physics, SUBJECT.math]),
+        tstuDirection('Sun’iy intellekt', 'Искусственный интеллект', 'Artificial Intelligence', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Radioelektron qurilmalar va tizimlar', 'Радиоэлектронные устройства и системы', 'Radio-electronic Devices and Systems', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'tstu-geology-mining', name: l('Geologiya-qidiruv va kon-metallurgiya fakulteti', 'Геологоразведочный и горно-металлургический факультет', 'Faculty of Geological Prospecting, Mining and Metallurgy'), directions: [
+        tstuDirection('Metallurgiya muhandisligi', 'Металлургическая инженерия', 'Metallurgical Engineering', [SUBJECT.chemistry, SUBJECT.math]),
+        tstuDirection('Geodeziya va geoinformatika', 'Геодезия и геоинформатика', 'Geodesy and Geoinformatics', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Konçilik işi', 'Горное дело', 'Mining', [SUBJECT.physics, SUBJECT.math]),
+        tstuDirection('Konçilik elektr mexanikasi', 'Горная электромеханика', 'Mining Electromechanics', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Hayot faoliyati xavfsizligi', 'Безопасность жизнедеятельности', 'Life Safety', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Mehnat muhofazasi va texnika xavfsizligi', 'Охрана труда и техника безопасности', 'Occupational Safety and Health', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Foydali qazilma konlari geologiyasi, qidiruv va razvedkasi', 'Геология, поиски и разведка месторождений полезных ископаемых', 'Geology, Prospecting and Exploration of Mineral Deposits', [SUBJECT.physics, SUBJECT.math]),
+        tstuDirection('Gidrogeologiya va muhandislik geologiyasi', 'Гидрогеология и инженерная геология', 'Hydrogeology and Engineering Geology', [SUBJECT.physics, SUBJECT.math]),
+      ] },
+      { id: 'tstu-mechanical', name: l('Mexanika muhandisligi fakulteti', 'Инженерно-механический факультет', 'Faculty of Mechanical Engineering'), directions: [
+        tstuDirection('Mexanika muhandisligi', 'Механическая инженерия', 'Mechanical Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Transport vositalari muhandisligi', 'Инженерия транспортных средств', 'Vehicle Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Metallar texnologiyalari', 'Технологии металлов', 'Metal Technologies', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Materialşunoslik', 'Материаловедение', 'Materials Science', [SUBJECT.chemistry, SUBJECT.math]),
+        tstuDirection('Texnologik maşinalar va jihozlar', 'Технологические машины и оборудование', 'Technological Machines and Equipment', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Qişloq xöjaligini mexanizatsiyalaştiriş', 'Механизация сельского хозяйства', 'Agricultural Mechanisation', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+      { id: 'tstu-oil-gas', name: l('Neft va gaz fakulteti', 'Факультет нефти и газа', 'Faculty of Oil and Gas'), directions: [
+        tstuDirection('Neft va gaz işi', 'Нефтегазовое дело', 'Oil and Gas Engineering', [SUBJECT.physics, SUBJECT.math]),
+      ] },
+      { id: 'tstu-other', name: OTHER_DIRECTIONS, directions: [
+        tstuDirection('Barqaror transport', 'Устойчивый транспорт', 'Sustainable Transport', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Biotexnologiya', 'Биотехнология', 'Biotechnology', [SUBJECT.biology, SUBJECT.chemistry]),
+        tstuDirection('Ekologiya va atrof-muhit muhofazasi', 'Экология и охрана окружающей среды', 'Ecology and Environmental Protection', [SUBJECT.chemistry, SUBJECT.biology]),
+        tstuDirection('Geologiya-qidiruv işlari texnikasi va texnologiyasi', 'Техника и технология геологоразведочных работ', 'Engineering and Technology of Geological Exploration', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Iqtisodiyot', 'Экономика', 'Economics', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        tstuDirection('Işlab çiqariş muhandisligi', 'Производственная инженерия', 'Manufacturing Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Menejment', 'Менеджмент', 'Management', [SUBJECT.math, FOREIGN_LANGUAGE]),
+        tstuDirection('Neft va neft-gazni qayta işlaş texnologiyasi', 'Технология переработки нефти и газа', 'Oil and Gas Processing Technology', [SUBJECT.chemistry, SUBJECT.math]),
+        tstuDirection('Qişloq xöjalik mahsulotlarini saqlaş va qayta işlaş texnologiyasi', 'Технология хранения и переработки сельскохозяйственной продукции', 'Storage and Processing of Agricultural Products', [SUBJECT.chemistry, SUBJECT.biology]),
+        tstuDirection('Quriliş muhandisligi', 'Строительная инженерия', 'Civil Engineering', [SUBJECT.math, SUBJECT.physics]),
+        tstuDirection('Sanoat muhandisligi va menejmenti', 'Промышленная инженерия и менеджмент', 'Industrial Engineering and Management', [SUBJECT.math, SUBJECT.physics]),
+      ] },
+    ],
+  },
 
   // ── Preparation tracks: general preparation for a kind of university, not one university and not a programme of any ──
   {
@@ -549,18 +893,6 @@ export const UNIVERSITY_PACKAGES: UniversityPackageSeed[] = [
     // Bachelor degrees are entered through the Foundation Year (or transfer), so this package serves every MDIS direction.
     ['mdis-foundation', ...[1, 2, 3, 4, 5, 6].map((i) => `mdis-sunderland-${i}`), ...[1, 2, 3, 4].map((i) => `mdis-teesside-${i}`)]),
 
-  // ── UWED: state exam (DTM) with three mandatory subjects plus two direction subjects; 2026/2027 bachelor page ─────────
-  // Mother tongue, History of Uzbekistan, History and Legal sciences have no ILMORA course, so these stay drafts.
-  pack('uni-uwed-politics', 'uni-uwed', 'UWED', l('Siyosatşunoslik va xalqaro munosabatlar', 'Политология и международные отношения', 'Political Science and International Relations'),
-    [{ label: SUBJECT.motherTongue, course: null }, { label: SUBJECT.math, course: COURSE.math }, { label: SUBJECT.historyUz, course: null }, { label: SUBJECT.history, course: null }, { label: SUBJECT.foreign, course: COURSE.english }],
-    { url: 'https://uwed.uz/admission/bachelor', academicYear: '2026/2027', status: 'verified', note: 'State exam, 90 tests: three mandatory subjects (10 tests each) plus History (30) and a foreign language (30). The page does not name which foreign language; ILMORA maps it to English as its own choice.' }),
-  pack('uni-uwed-economy', 'uni-uwed', 'UWED', l('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations'),
-    [{ label: SUBJECT.motherTongue, course: null }, { label: l('Matematika (majburiy fan va yönaliş fani)', 'Математика (обязательный и профильный предмет)', 'Mathematics (mandatory and direction subject)'), course: COURSE.math }, { label: SUBJECT.historyUz, course: null }, { label: SUBJECT.foreign, course: COURSE.english }],
-    { url: 'https://uwed.uz/admission/bachelor', academicYear: '2026/2027', status: 'verified', note: 'State exam, 90 tests: Mathematics is tested as a mandatory subject (10 tests) and again as the direction subject (30 tests), plus a foreign language (30). The page does not name which foreign language.' }),
-  pack('uni-uwed-law', 'uni-uwed', 'UWED', l('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence'),
-    [{ label: SUBJECT.motherTongue, course: null }, { label: SUBJECT.math, course: COURSE.math }, { label: SUBJECT.historyUz, course: null }, { label: SUBJECT.legal, course: null }, { label: SUBJECT.foreign, course: COURSE.english }],
-    { url: 'https://uwed.uz/admission/bachelor', academicYear: '2026/2027', status: 'verified', note: 'State exam, 90 tests: three mandatory subjects (10 tests each) plus Legal sciences (30) and a foreign language (30). Graduates of academic lyceums or law technikums have a separate interview-only track.' }),
-
   // ── Webster Tashkent: no subject exam; English proof + GPA. The only intake the page states is Fall 2025 ───────────
   pack('uni-webster-english', 'uni-webster', 'Webster', l('Bakalavr dasturlari (ingliz tili talabi)', 'Бакалаврские программы (требование по английскому)', 'Bachelor programmes (English requirement)'),
     [{ label: l('Ingliz tili (IELTS 6.0, yoki SAT EBRW 450+, yoki unga teng)', 'Английский язык (IELTS 6.0, SAT EBRW 450+ или эквивалент)', 'English (IELTS 6.0, SAT EBRW 450+ or equivalent)'), course: COURSE.ielts }],
@@ -617,19 +949,10 @@ export const UNIVERSITY_PACKAGES: UniversityPackageSeed[] = [
     { url: 'https://millatumidi.uz/english-language-teaching-program', academicYear: '2026-2027', checkedOn: '2026-11-03', status: 'verified', note: 'English Language Teaching page and the admissions language table (Admissions 2026/2027) agree: entrance examination in English, IELTS 5.5+ (or the internal English test) and a teaching-aptitude interview.' },
     ['mu-english-language-teaching']),
 
-  // ── State-test universities (NUUz, TUIT, TSUE, TSUL, TSMU): three mandatory subjects + two direction subjects ──────────
-  // The per-direction subjects come from the state testing agency directory (my.uzbmb.uz), which shows scores for 2023-2025 and
-  // no admission year, so those are needs_review. TSUL states them for 2026/2027 on its own page. Mother tongue and History of
-  // Uzbekistan have no ILMORA course, so none of these can be published until such courses exist.
-  pack('uni-nuuz-it', 'uni-nuuz', 'NUUz', l('Sun’iy intellekt, kiberxavfsizlik, axborot tizimlari', 'Искусственный интеллект, кибербезопасность, информационные системы', 'Artificial Intelligence, Cybersecurity, Information Systems'),
-    stateTest([MATH, PHYSICS]),
-    { url: 'https://my.uzbmb.uz/university-about-direction/314', academicYear: '', status: 'needs_review', note: 'State testing agency directory lists Mathematics and Physics as the direction subjects; the page shows 2023-2025 scores and no admission year. The 2026/27 test structure (90 questions, 189 points) is confirmed on qabul.nuu.uz.' }),
-  pack('uni-nuuz-economics', 'uni-nuuz', 'NUUz', l('Iqtisodiyot, menejment, moliya, bank işi', 'Экономика, менеджмент, финансы, банковское дело', 'Economics, Management, Finance, Banking'),
-    stateTest([MATH, FOREIGN]),
-    { url: 'https://my.uzbmb.uz/university-about-direction/314', academicYear: '', status: 'needs_review', note: 'Directory lists Mathematics and a foreign language; no admission year. A B1 certificate earns 75% and B2 or higher 100% of the foreign-language score (Cabinet Res. 578).' }),
-  pack('uni-nuuz-chemistry', 'uni-nuuz', 'NUUz', l('Kimyo', 'Химия', 'Chemistry'),
-    stateTest([CHEMISTRY, MATH]),
-    { url: 'https://my.uzbmb.uz/university-about-direction/314', academicYear: '', status: 'needs_review', note: 'Directory lists Chemistry and Mathematics; no admission year.' }),
+  // ── State-test universities (TUIT, TSUE): three mandatory subjects + two direction subjects ──────────────────────────────
+  // TUIT's per-direction subjects come from the state testing agency directory (my.uzbmb.uz), which shows scores for 2023-2025 and
+  // no admission year, so those are needs_review; TSUE posts the national 2026/2027 list itself. The mandatory block is prepared
+  // by ILMORA's DTM course (see stateTest).
   pack('uni-tuit-it', 'uni-tuit', 'TUIT', l('Axborot texnologiyalari, telekommunikatsiya va muhandislik yönalişlari', 'Направления ИТ, телекоммуникаций и инженерии', 'IT, telecommunications and engineering directions'),
     stateTest([MATH, PHYSICS]),
     { url: 'https://my.uzbmb.uz/university-simple?InfoSimpleDirectionSearch%5Bedu_id%5D=380', academicYear: '2026/2027', checkedOn: '2026-11-03', status: 'needs_review', note: 'To be confirmed: TUIT announces 2026/2027 admission (admission.tuit.uz) and the Ministry confirms the 2026/2027 state test (three mandatory subjects, 10 questions each, then 30 questions in each of two specialised subjects). The specialised pair Mathematics + Physics (Physics + Mathematics for Electrical Engineering and Mechatronics) comes from the State Testing Agency directory for TUIT, which states no year; TUIT’s faculty pages still use the older direction codes.' },
@@ -650,15 +973,169 @@ export const UNIVERSITY_PACKAGES: UniversityPackageSeed[] = [
     stateTest([{ label: SUBJECT.history, course: null }, FOREIGN]),
     { url: 'https://tsue.uz/media/uploads/2026/06/17/nptqbl.pdf', academicYear: '2026/2027', checkedOn: '2026-11-03', status: 'verified', note: 'National 2026/2027 subject list posted by TSUE: History as the first and a foreign language as the second specialised subject for Tourism and Hospitality. ILMORA has no History course yet.' },
     [tsueId('Tourism and Hospitality')]),
-  pack('uni-tsul-law', 'uni-tsul', 'TSUL', l('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence'),
-    stateTest([{ label: l('Huquqşunoslik (davlat va huquq asoslari)', 'Правоведение (основы государства и права)', 'Law (fundamentals of state and law)'), course: null }, FOREIGN]),
-    { url: 'https://tsul.uz/uz/general-page/bakalavriat', academicYear: '2026/2027', status: 'verified', note: 'TSUL’s own 2026/2027 page names Law as the first and a foreign language as the second direction subject (state test, 90 questions). Raqamli huquq and Xalqaro huquq are admitted by an IQ test and a B2 certificate instead.' }),
-  pack('uni-tsul-governance', 'uni-tsul', 'TSUL', l('Davlat va jamiyat boşqaruvi', 'Государственное и общественное управление', 'State and Public Administration'),
-    stateTest([{ label: SUBJECT.history, course: null }, FOREIGN]),
-    { url: 'https://tsul.uz/uz/general-page/bakalavriat', academicYear: '2026/2027', status: 'verified', note: 'TSUL’s own 2026/2027 page names History and a foreign language as the direction subjects (state test, 90 questions).' }),
-  pack('uni-tsmu-medicine', 'uni-tsmu', 'TSMU', l('Davolaş işi, pediatriya, stomatologiya', 'Лечебное дело, педиатрия, стоматология', 'General Medicine, Pediatrics, Dentistry'),
+  // ── State universities researched on 2026-12-14 (see stateSource): one package per pair of specialised subjects ─────────
+  // A direction whose two specialised subjects both lack an ILMORA course (History with Geography or Native language and literature,
+  // Biology with Native language and literature, French or Russian language and literature with Native language or History) gets
+  // no package: it would only cover the mandatory block.
+  // ── National University of Uzbekistan named after Mirzo Ulugbek (NUUz) ──
+  pack('uni-nuuz-it', 'uni-nuuz', 'NUUz', l('Matematika, IT, fizika va geologiya', 'Математика, ИТ, физика и геология', 'Mathematics, IT, Physics and Geology'),
+    stateTest([MATH, PHYSICS]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Mathematics as the first and Physics as the second specialised subject for Applied Mathematics, Information Systems and Technologies, Information Security, Geodesy and Geoinformatics, Geology, Life Safety, Cadastre, Cybersecurity Engineering, Mathematics, Mechanics and Mathematical Modelling and Artificial Intelligence (Physics and Mathematics in that order for Astronomy and Physics).'),
+    ['nuuz-applied-mathematics', 'nuuz-astronomy', 'nuuz-information-systems-and-technologies', 'nuuz-information-security', 'nuuz-physics', 'nuuz-geodesy-and-geoinformatics', 'nuuz-geology', 'nuuz-life-safety', 'nuuz-cadastre', 'nuuz-cybersecurity-engineering', 'nuuz-mathematics', 'nuuz-mechanics-and-mathematical-modelling', 'nuuz-artificial-intelligence']),
+  pack('uni-nuuz-economics', 'uni-nuuz', 'NUUz', l('Iqtisodiyot, moliya, bank işi va menejment', 'Экономика, финансы, банковское дело и менеджмент', 'Economics, Finance, Banking and Management'),
+    stateTest([MATH, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Mathematics as the first and a foreign language as the second specialised subject for Banking, Economics, World Economy and International Economic Relations, Management, Finance and Financial Technologies and Taxes and Taxation. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-banking', 'nuuz-economics', 'nuuz-world-economy-and-international-economic-relations', 'nuuz-management', 'nuuz-finance-and-financial-technologies', 'nuuz-taxes-and-taxation']),
+  pack('uni-nuuz-chemistry', 'uni-nuuz', 'NUUz', l('Kimyo va kimyo muhandisligi', 'Химия и химическая инженерия', 'Chemistry and Chemical Engineering'),
+    stateTest([CHEMISTRY, MATH]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Chemistry as the first and Mathematics as the second specialised subject for Chemistry and Chemical Engineering.'),
+    ['nuuz-chemistry', 'nuuz-chemical-engineering']),
+  pack('uni-nuuz-biology', 'uni-nuuz', 'NUUz', l('Biologiya, biotexnologiya va ekologiya', 'Биология, биотехнология и экология', 'Biology, Biotechnology and Ecology'),
     stateTest([BIOLOGY, CHEMISTRY]),
-    { url: 'https://my.uzbmb.uz/university-about-direction/444', academicYear: '', status: 'needs_review', note: 'Directory lists Biology and Chemistry; no admission year. Tashkent Medical Academy was merged into Tashkent State Medical University in 2025, and the university’s own pages name no subjects.' }),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Biology as the first and Chemistry as the second specialised subject for Agrochemistry and Soil Science, Biology and Biotechnology (Chemistry and Biology in that order for Ecology and Environmental Protection).'),
+    ['nuuz-agrochemistry-and-soil-science', 'nuuz-biology', 'nuuz-biotechnology', 'nuuz-ecology-and-environmental-protection']),
+  pack('uni-nuuz-geography', 'uni-nuuz', 'NUUz', l('Geografiya, gidrologiya va meteorologiya', 'География, гидрология и метеорология', 'Geography, Hydrology and Meteorology'),
+    stateTest([MATH, GEOGRAPHY_SUBJECT]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Mathematics as the first and Geography as the second specialised subject for Hydrology, Cartography and Remote Sensing, Meteorology and Climatology and Seismology and Seismometry (Geography and Mathematics in that order for Geography).'),
+    ['nuuz-geography', 'nuuz-hydrology', 'nuuz-cartography-and-remote-sensing', 'nuuz-meteorology-and-climatology', 'nuuz-seismology-and-seismometry']),
+  pack('uni-nuuz-english', 'uni-nuuz', 'NUUz', l('Ingliz tili: filologiya, tarjima va adabiyot', 'Английский язык: филология, перевод и литература', 'English: Philology, Translation and Literature'),
+    stateTest([ENGLISH, MOTHER_TONGUE]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: English as the first and Native language and literature as the second specialised subject for Philology and Language Teaching: English, Translation Theory and Practice: English and Foreign Language and Literature: English.'),
+    ['nuuz-philology-and-language-teaching-english', 'nuuz-translation-theory-and-practice-english', 'nuuz-foreign-language-and-literature-english']),
+  pack('uni-nuuz-languages', 'uni-nuuz', 'NUUz', l('Nemis va fransuz tili filologiyasi', 'Филология: немецкий и французский языки', 'German and French Philology'),
+    stateTest([FOREIGN, MOTHER_TONGUE]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: a foreign language as the first and Native language and literature as the second specialised subject for Philology and Language Teaching: French and Philology and Language Teaching: German. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-philology-and-language-teaching-french', 'nuuz-philology-and-language-teaching-german']),
+  pack('uni-nuuz-uzbek', 'uni-nuuz', 'NUUz', l('Özbek tili filologiyasi', 'Филология: узбекский язык', 'Uzbek Philology'),
+    stateTest([UZBEK_LIT_SUBJECT, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Uzbek language and literature as the first and a foreign language as the second specialised subject for Philology and Language Teaching: Uzbek. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-philology-and-language-teaching-uzbek']),
+  pack('uni-nuuz-russian', 'uni-nuuz', 'NUUz', l('Rus tili filologiyasi', 'Филология: русский язык', 'Russian Philology'),
+    stateTest([RUSSIAN_LIT_SUBJECT, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Russian language and literature as the first and a foreign language as the second specialised subject for Philology and Language Teaching: Russian. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-philology-and-language-teaching-russian']),
+  pack('uni-nuuz-law', 'uni-nuuz', 'NUUz', l('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence'),
+    stateTest([LEGAL_SUBJECT, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Legal sciences as the first and a foreign language as the second specialised subject for Jurisprudence. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-jurisprudence']),
+  pack('uni-nuuz-politics', 'uni-nuuz', 'NUUz', l('Siyosatşunoslik', 'Политология', 'Political Science'),
+    stateTest([HISTORY, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: History as the first and a foreign language as the second specialised subject for Political Science. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['nuuz-political-science']),
+  pack('uni-nuuz-sociology', 'uni-nuuz', 'NUUz', l('Sotsiologiya', 'Социология', 'Sociology'),
+    stateTest([MATH, MOTHER_TONGUE]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: Mathematics as the first and Native language and literature as the second specialised subject for Sociology.'),
+    ['nuuz-sociology']),
+  pack('uni-nuuz-archival', 'uni-nuuz', 'NUUz', l('Arxivşunoslik', 'Архивоведение', 'Archival Studies'),
+    stateTest([HISTORY, MATH]),
+    stateSource(NUU_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted on NUUz’s admission site qabul.nuu.uz: History as the first and Mathematics as the second specialised subject for Archival Studies.'),
+    ['nuuz-archival-studies']),
+  // ── The University of World Economy and Diplomacy (UWED) ──
+  pack('uni-uwed-politics', 'uni-uwed', 'UWED', l('Siyosatşunoslik va xalqaro munosabatlar', 'Политология и международные отношения', 'Political Science and International Relations'),
+    stateTest([HISTORY, FOREIGN]),
+    stateSource('https://www.uwed.uz/admission/bachelor', 'verified', 'UWED’s own 2026/2027 page (re-read 2026-12-14) names History as the first and a foreign language as the second specialised subject for Political Science and International Relations. The page does not name the foreign language; ILMORA maps it to English as its own choice. State test, 90 questions: three mandatory subjects (10 each) and 30 in each specialised subject.'),
+    ['uwed-political-science', 'uwed-international-relations']),
+  pack('uni-uwed-economy', 'uni-uwed', 'UWED', l('Jahon iqtisodiyoti va xalqaro iqtisodiy munosabatlar', 'Мировая экономика и международные экономические отношения', 'World Economy and International Economic Relations'),
+    stateTest([MATH, FOREIGN]),
+    stateSource('https://www.uwed.uz/admission/bachelor', 'verified', 'UWED’s own 2026/2027 page (re-read 2026-12-14) names Mathematics as the first and a foreign language as the second specialised subject for World Economy and International Economic Relations. The page does not name the foreign language; ILMORA maps it to English as its own choice. State test, 90 questions: Mathematics is tested as a mandatory subject (10 questions) and again as the first specialised subject (30).'),
+    ['uwed-world-economy-and-international-economic-relations']),
+  pack('uni-uwed-law', 'uni-uwed', 'UWED', l('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence'),
+    stateTest([LEGAL_SUBJECT, FOREIGN]),
+    stateSource('https://www.uwed.uz/admission/bachelor', 'verified', 'UWED’s own 2026/2027 page (re-read 2026-12-14) names Legal sciences as the first and a foreign language as the second specialised subject for Jurisprudence. The page does not name the foreign language; ILMORA maps it to English as its own choice. State test, 90 questions. Graduates of academic lyceums or law technikums have a separate interview-only track.'),
+    ['uwed-jurisprudence']),
+  // ── Tashkent State University of Law (TSUL) ──
+  pack('uni-tsul-law', 'uni-tsul', 'TSUL', l('Yurisprudensiya', 'Юриспруденция', 'Jurisprudence'),
+    stateTest([TSUL_LAW_SUBJECT, FOREIGN]),
+    stateSource('https://tsul.uz/uz/general-page/bakalavriat', 'verified', 'TSUL’s own 2026/2027 page (re-read 2026-12-14) names Law (Huquqşunoslik) as the first and a foreign language as the second specialised subject for Jurisprudence. The page does not name the foreign language; ILMORA maps it to English as its own choice. The state test has 90 questions and 189 points.'),
+    ['tsul-jurisprudence']),
+  pack('uni-tsul-governance', 'uni-tsul', 'TSUL', l('Davlat va jamiyat boşqaruvi', 'Государственное и общественное управление', 'State and Public Administration'),
+    stateTest([HISTORY, FOREIGN]),
+    stateSource('https://tsul.uz/uz/general-page/bakalavriat', 'verified', 'TSUL’s own 2026/2027 page (re-read 2026-12-14) names History as the first and a foreign language as the second specialised subject for State and Public Administration. The page does not name the foreign language; ILMORA maps it to English as its own choice. The state test has 90 questions and 189 points.'),
+    ['tsul-state-and-public-administration']),
+  // ── Tashkent State Medical University (TSMU) ──
+  pack('uni-tsmu-medicine', 'uni-tsmu', 'TSMU', l('Davolaş işi, pediatriya, stomatologiya, farmatsiya va hamşiralik', 'Лечебное дело, педиатрия, стоматология, фармация и сестринское дело', 'General Medicine, Pediatrics, Dentistry, Pharmacy and Nursing'),
+    stateTest([BIOLOGY, CHEMISTRY]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSMU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Biology and Chemistry as the two specialised subjects for all 8 directions this package covers (Biology first for 4 of them, Chemistry first for 4); the State Testing Agency directory (my.uzbmb.uz, 444) lists these directions for TSMU. TSMU’s bachelor page (no year stated) names Biology and Chemistry for General Medicine, Pediatrics, Dentistry and Higher Nursing.'),
+    ['tsmu-general-medicine', 'tsmu-ecology-and-environmental-protection', 'tsmu-pharmacy', 'tsmu-fundamental-medicine', 'tsmu-higher-nursing', 'tsmu-pediatrics', 'tsmu-dentistry', 'tsmu-preventive-medicine']),
+  pack('uni-tsmu-biomedical', 'uni-tsmu', 'TSMU', l('Biotibbiyot muhandisligi', 'Биомедицинская инженерия', 'Biomedical Engineering'),
+    stateTest([PHYSICS, MATH]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSMU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Physics as the first and Mathematics as the second specialised subject for Biomedical Engineering; the State Testing Agency directory (my.uzbmb.uz, 444) lists these directions for TSMU.'),
+    ['tsmu-biomedical-engineering']),
+  pack('uni-tsmu-chemistry', 'uni-tsmu', 'TSMU', l('Kimyo', 'Химия', 'Chemistry'),
+    stateTest([CHEMISTRY, MATH]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSMU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Chemistry as the first and Mathematics as the second specialised subject for Chemistry; the State Testing Agency directory (my.uzbmb.uz, 444) lists these directions for TSMU.'),
+    ['tsmu-chemistry']),
+  pack('uni-tsmu-management', 'uni-tsmu', 'TSMU', l('Menejment', 'Менеджмент', 'Management'),
+    stateTest([MATH, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSMU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Mathematics as the first and a foreign language as the second specialised subject for Management; the State Testing Agency directory (my.uzbmb.uz, 444) lists these directions for TSMU. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['tsmu-management']),
+  // ── Uzbekistan State World Languages University (UzSWLU) ──
+  pack('uni-uzswlu-english', 'uni-uzswlu', 'UzSWLU', l('Ingliz tili: filologiya, tarjima va adabiyot', 'Английский язык: филология, перевод и литература', 'English: Philology, Translation and Literature'),
+    stateTest([ENGLISH, MOTHER_TONGUE]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names English as the first and Native language and literature as the second specialised subject for Philology and Language Teaching: English, Translation Theory and Practice: English and Foreign Language and Literature: English.'),
+    ['uzswlu-philology-and-language-teaching-english', 'uzswlu-translation-theory-and-practice-english', 'uzswlu-foreign-language-and-literature-english']),
+  pack('uni-uzswlu-german', 'uni-uzswlu', 'UzSWLU', l('Nemis tili filologiyasi', 'Филология: немецкий язык', 'German Philology'),
+    stateTest([GERMAN_SUBJECT, MOTHER_TONGUE]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names German as the first and Native language and literature as the second specialised subject for Philology and Language Teaching: German. ILMORA maps German to its German course (beginner level) as its own choice.'),
+    ['uzswlu-philology-and-language-teaching-german']),
+  pack('uni-uzswlu-languages', 'uni-uzswlu', 'UzSWLU', l('Boşqa tillar: filologiya va tarjima (arab, ispan, italyan, koreys, nemis, turk, fransuz, xitoy, yapon)', 'Другие языки: филология и перевод (арабский, испанский, итальянский, корейский, немецкий, турецкий, французский, китайский, японский)', 'Other languages: Philology and Translation (Arabic, Spanish, Italian, Korean, German, Turkish, French, Chinese, Japanese)'),
+    stateTest([FOREIGN, MOTHER_TONGUE]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names a foreign language and Native language and literature as the two specialised subjects for all 13 directions this package covers. The page does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['uzswlu-philology-and-language-teaching-arabic', 'uzswlu-philology-and-language-teaching-spanish', 'uzswlu-philology-and-language-teaching-korean', 'uzswlu-philology-and-language-teaching-turkish', 'uzswlu-philology-and-language-teaching-chinese', 'uzswlu-philology-and-language-teaching-japanese', 'uzswlu-translation-theory-and-practice-arabic', 'uzswlu-translation-theory-and-practice-french', 'uzswlu-translation-theory-and-practice-spanish', 'uzswlu-translation-theory-and-practice-italian', 'uzswlu-translation-theory-and-practice-german', 'uzswlu-translation-theory-and-practice-turkish', 'uzswlu-translation-theory-and-practice-chinese']),
+  pack('uni-uzswlu-russian', 'uni-uzswlu', 'UzSWLU', l('Rus tili filologiyasi', 'Филология: русский язык', 'Russian Philology'),
+    stateTest([RUSSIAN_LIT_SUBJECT, FOREIGN]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names Russian language and literature as the first and a foreign language as the second specialised subject for Philology and Language Teaching: Russian. The page does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['uzswlu-philology-and-language-teaching-russian']),
+  pack('uni-uzswlu-economics', 'uni-uzswlu', 'UzSWLU', l('Jahon iqtisodiyoti va menejment', 'Мировая экономика и менеджмент', 'World Economy and Management'),
+    stateTest([MATH, FOREIGN]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names Mathematics as the first and a foreign language as the second specialised subject for World Economy and International Economic Relations and Management. The page does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['uzswlu-world-economy-and-international-economic-relations', 'uzswlu-management']),
+  pack('uni-uzswlu-international', 'uni-uzswlu', 'UzSWLU', l('Xalqaro munosabatlar va siyosatşunoslik', 'Международные отношения и политология', 'International Relations and Political Science'),
+    stateTest([HISTORY, FOREIGN]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names History as the first and a foreign language as the second specialised subject for Political Science and International Relations. The page does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['uzswlu-political-science', 'uzswlu-international-relations']),
+  pack('uni-uzswlu-linguistics', 'uni-uzswlu', 'UzSWLU', l('Kompyuter lingvistikasi va sotsiologiya', 'Компьютерная лингвистика и социология', 'Computational Linguistics and Sociology'),
+    stateTest([MOTHER_TONGUE, MATH]),
+    stateSource('https://uzswlu.uz/qabul-fanlari', 'verified', 'UzSWLU’s own 2026/2027 page (re-read 2026-12-14) names Native language and literature as the first and Mathematics as the second specialised subject for Computational Linguistics (Mathematics and Native language and literature in that order for Sociology).'),
+    ['uzswlu-computational-linguistics', 'uzswlu-sociology']),
+  // ── Tashkent State University of Oriental Studies (TSUOS) ──
+  pack('uni-tsuos-languages', 'uni-tsuos', 'TSUOS', l('Şarq tillari: filologiya va tarjima', 'Восточные языки: филология и перевод', 'Oriental Languages: Philology and Translation'),
+    stateTest([FOREIGN, MOTHER_TONGUE]),
+    stateSource(TSUOS_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted by TSUOS (tsuos.uz/imtihon-fanlar-royxati; the same file as on qabul.nuu.uz): a foreign language and Native language and literature as the two specialised subjects for all 14 directions this package covers. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['tsuos-philology-and-language-teaching-arabic', 'tsuos-philology-and-language-teaching-persian', 'tsuos-philology-and-language-teaching-hindi', 'tsuos-philology-and-language-teaching-indonesian', 'tsuos-philology-and-language-teaching-korean', 'tsuos-philology-and-language-teaching-malay', 'tsuos-philology-and-language-teaching-turkish', 'tsuos-philology-and-language-teaching-urdu', 'tsuos-philology-and-language-teaching-chinese', 'tsuos-philology-and-language-teaching-japanese', 'tsuos-translation-theory-and-practice-dari', 'tsuos-translation-theory-and-practice-persian', 'tsuos-translation-theory-and-practice-pashto', 'tsuos-translation-theory-and-practice-chinese']),
+  pack('uni-tsuos-english', 'uni-tsuos', 'TSUOS', l('Ingliz tili va adabiyoti', 'Английский язык и литература', 'English Language and Literature'),
+    stateTest([ENGLISH, MOTHER_TONGUE]),
+    stateSource(TSUOS_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted by TSUOS (tsuos.uz/imtihon-fanlar-royxati; the same file as on qabul.nuu.uz): English as the first and Native language and literature as the second specialised subject for Foreign Language and Literature: English.'),
+    ['tsuos-foreign-language-and-literature-english']),
+  pack('uni-tsuos-economics', 'uni-tsuos', 'TSUOS', l('Iqtisodiyot va jahon iqtisodiyoti', 'Экономика и мировая экономика', 'Economics and World Economy'),
+    stateTest([MATH, FOREIGN]),
+    stateSource(TSUOS_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted by TSUOS (tsuos.uz/imtihon-fanlar-royxati; the same file as on qabul.nuu.uz): Mathematics as the first and a foreign language as the second specialised subject for Economics and World Economy and International Economic Relations. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['tsuos-economics', 'tsuos-world-economy-and-international-economic-relations']),
+  pack('uni-tsuos-international', 'uni-tsuos', 'TSUOS', l('Xalqaro munosabatlar va turizm', 'Международные отношения и туризм', 'International Relations and Tourism'),
+    stateTest([HISTORY, FOREIGN]),
+    stateSource(TSUOS_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted by TSUOS (tsuos.uz/imtihon-fanlar-royxati; the same file as on qabul.nuu.uz): History as the first and a foreign language as the second specialised subject for Tourism and Hospitality and International Relations. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['tsuos-tourism-and-hospitality', 'tsuos-international-relations']),
+  pack('uni-tsuos-linguistics', 'uni-tsuos', 'TSUOS', l('Kompyuter lingvistikasi', 'Компьютерная лингвистика', 'Computational Linguistics'),
+    stateTest([MOTHER_TONGUE, MATH]),
+    stateSource(TSUOS_SUBJECT_LIST, 'verified', 'National 2026/2027 list of state universities’ directions and test subjects (Fanlar majmuasi), posted by TSUOS (tsuos.uz/imtihon-fanlar-royxati; the same file as on qabul.nuu.uz): Native language and literature as the first and Mathematics as the second specialised subject for Computational Linguistics.'),
+    ['tsuos-computational-linguistics']),
+  // ── Tashkent State Technical University named after Islam Karimov (TSTU) ──
+  pack('uni-tstu-engineering', 'uni-tstu', 'TSTU', l('Muhandislik, energetika, konçilik va IT', 'Инженерия, энергетика, горное дело и ИТ', 'Engineering, Energy, Mining and IT'),
+    stateTest([MATH, PHYSICS]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSTU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Mathematics and Physics as the two specialised subjects for all 30 directions this package covers (Mathematics first for 24 of them, Physics first for 6); the State Testing Agency directory (my.uzbmb.uz, 315) lists these directions for TSTU.'),
+    ['tstu-information-systems-and-technologies', 'tstu-sustainable-transport', 'tstu-biomedical-engineering', 'tstu-electrical-engineering', 'tstu-electronics-and-instrument-engineering', 'tstu-power-engineering', 'tstu-geology-prospecting-and-exploration-of-mineral-deposits', 'tstu-geodesy-and-geoinformatics', 'tstu-engineering-and-technology-of-geological-exploration', 'tstu-hydropower-engineering', 'tstu-hydrogeology-and-engineering-geology', 'tstu-life-safety', 'tstu-manufacturing-engineering', 'tstu-mining-electromechanics', 'tstu-mining', 'tstu-occupational-safety-and-health', 'tstu-metal-technologies', 'tstu-metrology-and-standardisation', 'tstu-mechanical-engineering', 'tstu-mechatronics-and-robotics', 'tstu-oil-and-gas-engineering', 'tstu-renewable-energy-sources', 'tstu-agricultural-mechanisation', 'tstu-civil-engineering', 'tstu-radio-electronic-devices-and-systems', 'tstu-industrial-engineering-and-management', 'tstu-artificial-intelligence', 'tstu-automation-of-technological-processes-and-production', 'tstu-technological-machines-and-equipment', 'tstu-vehicle-engineering']),
+  pack('uni-tstu-materials', 'uni-tstu', 'TSTU', l('Materialşunoslik, metallurgiya va neft-gazni qayta işlaş', 'Материаловедение, металлургия и переработка нефти и газа', 'Materials Science, Metallurgy and Oil and Gas Processing'),
+    stateTest([CHEMISTRY, MATH]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSTU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Chemistry as the first and Mathematics as the second specialised subject for Materials Science, Metallurgical Engineering and Oil and Gas Processing Technology; the State Testing Agency directory (my.uzbmb.uz, 315) lists these directions for TSTU.'),
+    ['tstu-materials-science', 'tstu-metallurgical-engineering', 'tstu-oil-and-gas-processing-technology']),
+  pack('uni-tstu-biotech', 'uni-tstu', 'TSTU', l('Biotexnologiya va ekologiya', 'Биотехнология и экология', 'Biotechnology and Ecology'),
+    stateTest([CHEMISTRY, BIOLOGY]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSTU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Chemistry as the first and Biology as the second specialised subject for Ecology and Environmental Protection and Storage and Processing of Agricultural Products (Biology and Chemistry in that order for Biotechnology); the State Testing Agency directory (my.uzbmb.uz, 315) lists these directions for TSTU.'),
+    ['tstu-biotechnology', 'tstu-ecology-and-environmental-protection', 'tstu-storage-and-processing-of-agricultural-products']),
+  pack('uni-tstu-economics', 'uni-tstu', 'TSTU', l('Iqtisodiyot va menejment', 'Экономика и менеджмент', 'Economics and Management'),
+    stateTest([MATH, FOREIGN]),
+    stateSource(NUU_SUBJECT_LIST, 'needs_review', 'To be confirmed: TSTU publishes no 2026/2027 subject list of its own (checked 2026-12-14). The national 2026/2027 list of state universities’ directions (Fanlar majmuasi, as posted on qabul.nuu.uz) names Mathematics as the first and a foreign language as the second specialised subject for Economics and Management; the State Testing Agency directory (my.uzbmb.uz, 315) lists these directions for TSTU. The list does not name the foreign language; ILMORA maps it to English as its own choice.'),
+    ['tstu-economics', 'tstu-management']),
 
   // ── Preparation tracks (general preparation; each package names the official source of its subject combination) ───────
   trackPack('prep-general-state', 'prep-general', 'ADM', l('Davlat testi: majburiy fanlar', 'Государственный тест: обязательные предметы', 'State test: mandatory subjects'),
